@@ -104,9 +104,15 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .m3d-mk.sm i{width:10px;height:10px;border-width:1.5px}
 .m3d-mk span{background:rgba(11,18,32,.85);border:1px solid #24324d;border-radius:6px;padding:1px 6px;font-size:11px;color:#e6edf7;white-space:nowrap}
 .m3d-mk span b{color:var(--c)}
-.maplibregl-popup-content{background:#111a2e;color:#e6edf7;border:1px solid #24324d;border-radius:8px;font-size:13px;line-height:1.5}
-.maplibregl-popup-tip{border-top-color:#111a2e!important;border-bottom-color:#111a2e!important}
-.maplibregl-popup-close-button{color:#8ea0bd}
+/* o CSS do MapLibre carrega depois deste, por isso os seletores começam com #map3d */
+#map3d .maplibregl-popup-content{background:#111a2e;color:#e6edf7;border:1px solid #2f4466;border-radius:8px;font-size:13px;line-height:1.55;padding:10px 26px 10px 12px;box-shadow:0 10px 30px -10px rgba(0,0,0,.8)}
+#map3d .maplibregl-popup-content b{color:#fff}
+#map3d .maplibregl-popup-tip{border-top-color:#2f4466!important;border-bottom-color:#2f4466!important;border-left-color:transparent;border-right-color:transparent}
+#map3d .maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:#2f4466!important;border-top-color:transparent!important;border-bottom-color:transparent!important}
+#map3d .maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:#2f4466!important;border-top-color:transparent!important;border-bottom-color:transparent!important}
+#map3d .maplibregl-popup-close-button{color:#8ea0bd;font-size:18px;padding:0 6px}
+#map3d .maplibregl-popup-close-button:hover{background:transparent;color:#fff}
+#map3d .maplibregl-popup-close-button:focus{outline:none}
 .maplibregl-ctrl-attrib{background:rgba(11,18,32,.7)!important;color:#8ea0bd}.maplibregl-ctrl-attrib a{color:#8ea0bd}
 @media(max-width:700px){#map,#map3d{height:460px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fx .card{opacity:1;transform:none}}
@@ -522,7 +528,7 @@ function init3d(){
     map3d.addLayer({id:'rios-borda',type:'line',source:'rios',layout:lay,paint:{'line-color':'#0b1220','line-opacity':.75,'line-width':['+',['get','w'],3]}});
     map3d.addLayer({id:'rios-brilho',type:'line',source:'rios',layout:lay,paint:{'line-color':['get','color'],'line-opacity':.35,'line-blur':6,'line-width':['*',['get','w'],2.6]}});
     map3d.addLayer({id:'rios',type:'line',source:'rios',layout:lay,paint:{'line-color':['get','color'],'line-width':['get','w']}});
-    map3d.on('click','rios',e=>new maplibregl.Popup().setLngLat(e.lngLat).setHTML(e.features[0].properties.label).addTo(map3d));
+    map3d.on('click','rios',e=>new maplibregl.Popup({maxWidth:'320px'}).setLngLat(e.lngLat).setHTML(e.features[0].properties.label).addTo(map3d));
     map3d.on('mouseenter','rios',()=>map3d.getCanvas().style.cursor='pointer'); map3d.on('mouseleave','rios',()=>map3d.getCanvas().style.cursor='');
     paint3d();
   });
@@ -537,7 +543,7 @@ function paint3d(){
   m3dMarkers.forEach(m=>m.remove()); m3dMarkers=[];
   const mk=(lon,lat,nome,v,st,html,small)=>{ const el=document.createElement('div'); el.className='m3d-mk'+(small?' sm':''); el.style.setProperty('--c',ST_COLOR[st]);
     el.innerHTML=`<i style="background:${ST_COLOR[st]}"></i><span>${nome} <b>${fmt(v)} m</b></span>`;
-    m3dMarkers.push(new maplibregl.Marker({element:el,anchor:'left'}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup({offset:14}).setHTML(html)).addTo(map3d)); };
+    m3dMarkers.push(new maplibregl.Marker({element:el,anchor:'left'}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup({offset:14,maxWidth:'320px'}).setHTML(html)).addTo(map3d)); };
   for(const s of CH){ const f=stats(s), v=mode==='now'?f.now:f.max24, st=statusC(f.c,v);
     mk(s.lon,s.lat,s.nome.replace('Itajaí · ',''),v,st,`<b>${s.nome}</b><br>${mode==='now'?'Agora':'Máximo nas próximas 24 h'}: <b>${fmt(v)} m</b> · ${ST_LABEL[st]}<br>Pico previsto: <b>${fmt(f.peak)} m</b> em ${f.peakH} h<br>Cotas ${f.c.oficial?'oficiais':'estimadas'}: ${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} m`); }
   for(const id of ['PADKND','DCSC-00005','DC02']){ const a=ACU[id]; if(!a||a.e.lat==null) continue; let v=a.e.nivel;
