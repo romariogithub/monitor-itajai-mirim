@@ -14,6 +14,7 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
 | Maré modelada | Open-Meteo Marine |
 | Radar de chuva (últimas 2 h) | RainViewer |
+| Nuvens (satélite) | GOES-East, NASA GIBS |
 | Áreas suscetíveis a inundação e setores de risco | Serviço Geológico do Brasil (SGB/CPRM) |
 | Traçado dos rios | © OpenStreetMap |
 
