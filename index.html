@@ -115,6 +115,49 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 #map3d .maplibregl-popup-close-button:focus{outline:none}
 .maplibregl-ctrl-attrib{background:rgba(11,18,32,.7)!important;color:#8ea0bd}.maplibregl-ctrl-attrib a{color:#8ea0bd}
 @media(max-width:700px){#map,#map3d{height:460px}}
+/* cards das estações */
+.chips{display:inline-flex;gap:6px;flex-wrap:wrap;text-transform:none;letter-spacing:0}
+.chips button{padding:4px 11px;border-radius:999px;font-size:12px;color:var(--mut);background:transparent}
+.chips button.on{background:#0e4a6b;border-color:#1b6d99;color:#fff}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.st-card{--c:#64748b;position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px 10px;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent 40%),var(--bg);cursor:pointer;text-align:left;color:var(--txt);font:inherit;transition:transform .2s,border-color .2s,box-shadow .2s}
+.st-card:hover,.st-card:focus-visible{transform:translateY(-2px);border-color:#2f4466;border-top-color:var(--c);box-shadow:0 10px 24px -14px var(--c);outline:none}
+.st-card .loc{font-size:11.5px;color:var(--mut)}
+.st-card .tt{font-weight:650;font-size:14.5px;line-height:1.3;min-height:2.6em}
+.st-card .stt{font-size:12.5px;display:flex;align-items:center;gap:6px}
+.st-card .stt i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+.st-card .nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.st-card .nums small{display:block;color:var(--mut);font-size:11.5px}
+.st-card .nums b{font-size:21px;font-variant-numeric:tabular-nums}.st-card .nums b span{font-size:12px;color:var(--mut);font-weight:400;margin-left:2px}
+.st-card .when{font-size:11.5px;color:var(--mut)}
+.st-card .when.late{color:var(--warn)}
+.st-card svg{width:100%;height:46px;display:block;margin-top:2px}
+.st-card .ft{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--mut);border-top:1px solid var(--line);padding-top:7px;margin-top:2px}
+.st-card .trend{font-size:12px;margin-left:6px}
+.tbl-more{margin-top:12px}.tbl-more summary{cursor:pointer;color:var(--mut);font-size:12.5px;padding:4px 0}
+/* ficha (painel lateral no computador, folha inferior no celular) */
+.ficha{position:fixed;inset:0;z-index:3000;pointer-events:none}
+.ficha-bg{position:absolute;inset:0;background:rgba(3,7,15,.55);opacity:0;transition:opacity .25s}
+.ficha-pane{position:absolute;top:0;right:0;bottom:0;width:min(460px,100%);background:#0f1729;border-left:1px solid var(--line);box-shadow:-20px 0 50px -20px #000;overflow-y:auto;padding:14px 18px 24px;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.ficha.open{pointer-events:auto}.ficha.open .ficha-bg{opacity:1}.ficha.open .ficha-pane{transform:none}
+.ficha-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ficha-x{font-size:20px;line-height:1;padding:4px 10px}
+.ficha h3{margin:2px 0 8px;font-size:18px;line-height:1.3}
+.ficha .src{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
+.ficha .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ficha .tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.ficha .tile small{color:var(--mut);font-size:12px}.ficha .tile .big{font-size:26px;font-weight:700;margin:2px 0;font-variant-numeric:tabular-nums}.ficha .tile .big span{font-size:13px;color:var(--mut);font-weight:400}
+.ficha .box{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);margin-top:12px}
+.ficha .box h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ficha .rng button{padding:3px 9px;font-size:11.5px}.ficha .rng button.on{border-color:var(--acc);color:var(--acc)}
+.ficha .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end;text-align:center}
+.ficha .col .bar{height:110px;display:flex;align-items:flex-end;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ficha .col .bar i{display:block;width:100%;background:linear-gradient(180deg,#7dd3fc,#0369a1);border-radius:8px 8px 0 0;transition:height .6s ease}
+.ficha .col .bar.nd{background:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 6px,transparent 6px 12px)}
+.ficha .col small{display:block;color:var(--mut);font-size:11.5px;margin-bottom:5px}.ficha .col b{display:block;margin-top:6px}
+.ficha .cotas{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+@media(max-width:700px){.ficha-pane{top:auto;left:0;width:100%;max-height:88vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(100%)}
+  .ficha-pane::before{content:'';display:block;width:42px;height:4px;border-radius:2px;background:#33415c;margin:0 auto 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fx .card{opacity:1;transform:none}}
 </style>
 <script>document.documentElement.classList.add('fx')</script>
@@ -207,8 +250,10 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
   </div>
 
   <div class="card s12">
-    <h2>Rede de telemetria ao vivo <span class="note muted">cotas oficiais publicadas pela Defesa Civil</span></h2>
-    <div class="scroll"><table id="tblLive"></table></div>
+    <h2>Estações ao vivo <span class="row note"><span class="chips" id="stFilter">
+      <button data-f="all" class="on">Todas</button><button data-f="mirim">Itajaí-Mirim</button><button data-f="acu">Itajaí-Açu</button><button data-f="outros">Afluentes</button></span></span></h2>
+    <div id="stCards" class="st-grid"></div>
+    <details class="tbl-more"><summary>Ver todas em tabela</summary><div class="scroll"><table id="tblLive"></table></div></details>
   </div>
 
   <div class="card s12">
@@ -238,6 +283,14 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     </ul>
   </div>
 </main>
+
+<div id="ficha" class="ficha" aria-hidden="true">
+  <div class="ficha-bg" onclick="closeFicha()"></div>
+  <aside class="ficha-pane" role="dialog" aria-modal="true" aria-label="Ficha da estação">
+    <div class="ficha-top"><span class="muted small">Ficha da estação</span><button class="ficha-x" onclick="closeFicha()" aria-label="Fechar">×</button></div>
+    <div id="fichaBody"></div>
+  </aside>
+</div>
 
 <script>
 /* ============================ CONFIGURAÇÃO ============================ */
@@ -478,13 +531,13 @@ function paintMap(){
   // estações da cadeia
   for(const s of CH){ const f=stats(s), v=mode==='now'?f.now:f.max24, st=statusC(f.c,v), o=obsNow(s), live=o?.src==='sensor';
     L.circleMarker([s.lat,s.lon],{radius:9,color:'#fff',weight:2,fillColor:ST_COLOR[st],fillOpacity:live?1:0.25,dashArray:live?null:'3 3'}).addTo(stLayer)
-      .bindPopup(`<b>${s.nome}</b><br>${live?`Sensor <b>${s.sensor}</b>: <b>${fmt(o.nivel)} m</b> às ${hm(o.hora)}`:'<i>Sensor sem leitura recente: nível estimado pelo modelo</i>'}<br>Pico previsto: <b>${fmt(f.peak)} m</b> em ${f.peakH} h<br>Tendência 6 h: ${f.rate6>=0?'+':''}${fmt(f.rate6*100,0)} cm/h<br>Cotas ${f.c.oficial?'oficiais':'estimadas (confirmar com a Defesa Civil)'}: ${fmt(f.c.att,2)} / ${fmt(f.c.alr,2)} / ${fmt(f.c.emg,2)} m`)
+      .bindPopup(`<b>${s.nome}</b><br>${live?`Sensor <b>${s.sensor}</b>: <b>${fmt(o.nivel)} m</b> às ${hm(o.hora)}`:'<i>Sensor sem leitura recente: nível estimado pelo modelo</i>'}<br>Pico previsto: <b>${fmt(f.peak)} m</b> em ${f.peakH} h<br>Tendência 6 h: ${f.rate6>=0?'+':''}${fmt(f.rate6*100,0)} cm/h<br>Cotas ${f.c.oficial?'oficiais':'estimadas (confirmar com a Defesa Civil)'}: ${fmt(f.c.att,2)} / ${fmt(f.c.alr,2)} / ${fmt(f.c.emg,2)} m${s.sensor&&sensor(s.sensor)?`<br><a href="#" onclick="openFicha('${s.sensor}');return false">Abrir ficha da estação →</a>`:''}`)
       .bindTooltip(s.nome,{permanent:true,direction:'right',offset:[10,0],className:'lbl'}); }
   // demais sensores ao vivo
   for(const e of LIVE?.estacoes||[]){ if(CH.some(s=>s.sensor===e.id)||e.lat==null) continue;
     const st=statusC(cotasSensor(e),e.nivel), isAcu=ACU_IDS.includes(e.id);
     L.circleMarker([e.lat,e.lon],{radius:isAcu?7:5,color:'#fff',weight:1.5,fillColor:ST_COLOR[st],fillOpacity:1}).addTo(stLayer)
-      .bindPopup(`<b>${e.id} · ${e.nome}</b><br>${e.rio}<br>Nível: <b>${fmt(e.nivel)} m</b> às ${hm(e.hora)} (${e.tendencia||'—'})<br>Cotas oficiais: ${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)} m<br><span class="muted">${e.fonte}</span>${TIDAL.has(e.id)?'<br><i>Sensor com influência de maré</i>':''}`)
+      .bindPopup(`<b>${e.id} · ${e.nome}</b><br>${e.rio}<br>Nível: <b>${fmt(e.nivel)} m</b> às ${hm(e.hora)} (${e.tendencia||'—'})<br>Cotas oficiais: ${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)} m<br><span class="muted">${e.fonte}</span>${TIDAL.has(e.id)?'<br><i>Sensor com influência de maré</i>':''}<br><a href="#" onclick="openFicha('${e.id}');return false">Abrir ficha da estação →</a>`)
       .bindTooltip(isAcu?e.nome.replace(/^Rio Itaja.-A.u.? ?[-–] ?/,'Açu · '):e.id,{permanent:isAcu,direction:'right',offset:[8,0],className:'lbl'}); }
   // chuva
   for(const p of RAIN_PTS){ const a=rain.byPt[p.id],i0=rain.i0, f24=sum(a.slice(i0+1,i0+25)), f72=sum(a.slice(i0+1,i0+73)), p72=sum(a.slice(Math.max(0,i0-71),i0+1));
@@ -631,6 +684,105 @@ function renderTravel(){
   travel.innerHTML=h;
   travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Antes disso, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
+/* ============================ CARDS E FICHA DAS ESTAÇÕES ============================ */
+const ST_ORDER=['DCSC-00024','DCSC-00018','DCSC-00029','DCSC-00019','DC10','DC05','DC03','DC06','DC04', ...ACU_IDS, 'DC07','DC09','DC08'];
+const ST_LONG={ok:'Abaixo da atenção',warn:'Atenção',alert:'Alerta',crit:'Emergência',na:'Sem cota oficial'};
+const TREND={subindo:['▲','st-alert','subindo'],descendo:['▼','st-ok','descendo'],estavel:['■','muted','estável']};
+let stFilt='all', fichaId=null, fichaRange=12;
+const norm=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
+const dkm=(a,b,c,d)=>Math.hypot((a-c)*111,(b-d)*111*Math.cos(a*Math.PI/180));
+const grupo=e=>/Mirim/.test(e.rio)?'mirim':/A[çc][uú]/.test(e.rio)?'acu':'outros';
+const fonteCurta=e=>/rede estadual|SDC/i.test(e.fonte)?'Defesa Civil de SC':/AlertaBlu/i.test(e.fonte)?'AlertaBlu':'Defesa Civil de Itajaí';
+const fmtDH=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+// chuva da estação, nesta ordem: pluviômetro da própria estação (rede SC) → o mais próximo na mesma cidade →
+// a mediana dos CEMADEN da cidade → o mais próximo em outra cidade (até 12 km)
+function gaugeFor(e){
+  const gs=(LIVE?.chuva||[]).filter(g=>g.hora&&Date.now()-Date.parse(g.hora)<FRESH_MS&&g.h24!=null);
+  const own=gs.find(g=>g.id===e.id); if(own) return {g:own,how:'pluviômetro da própria estação'};
+  const near=lst=>{ let b=null,bd=1e9; for(const g of lst){ if(g.lat==null||e.lat==null) continue; const d=dkm(e.lat,e.lon,g.lat,g.lon); if(d<bd){bd=d;b=g;} } return b&&{g:b,d:bd}; };
+  const city=gs.filter(g=>norm(g.cidade)===norm(e.municipio));
+  const nc=near(city); if(nc&&nc.d<=15) return {g:nc.g,how:`${nc.g.nome}, a ${fmt(nc.d,0)} km`};
+  const cs=city.filter(g=>g.lat==null).sort((a,b)=>a.h24-b.h24);
+  if(cs.length){ const g=cs[Math.floor((cs.length-1)/2)]; return {g,how:`${g.nome} (CEMADEN, ${e.municipio})`}; }
+  const n=near(gs); return n&&n.d<=12?{g:n.g,how:`${n.g.nome}, a ${fmt(n.d,0)} km`}:null;
+}
+function serieDesde(e,h){ const fim=Date.parse(e.hora); return (e.serie||[]).filter(p=>p[1]!=null&&Date.parse(p[0])>=fim-h*3600e3); }
+function spark(e,col){
+  const pts=serieDesde(e,12); if(pts.length<3) return '<svg viewBox="0 0 200 46"><text x="100" y="27" text-anchor="middle" fill="#8ea0bd" font-size="11">sem série recente</text></svg>';
+  const t0=Date.parse(pts[0][0]),t1=Date.parse(pts.at(-1)[0])||t0+1, vs=pts.map(p=>p[1]); let lo=Math.min(...vs),hi=Math.max(...vs); if(hi-lo<0.05){ const m=(hi+lo)/2; lo=m-0.025; hi=m+0.025; }
+  const X=t=>4+(t-t0)/(t1-t0||1)*192, Y=v=>40-(v-lo)/(hi-lo)*32;
+  const d=pts.map((p,i)=>(i?'L':'M')+X(Date.parse(p[0])).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(''), id='g'+e.id.replace(/\W/g,'');
+  const lx=X(Date.parse(pts.at(-1)[0])), ly=Y(pts.at(-1)[1]);
+  return `<svg viewBox="0 0 200 46" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <line x1="0" y1="44" x2="200" y2="44" stroke="#24324d" stroke-dasharray="3 3"/><path d="${d}L${lx.toFixed(1)} 44L4 44Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.7" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.6" fill="${col}"/></svg>`;
+}
+function renderCards(){
+  if(!LIVE){ stCards.innerHTML='<p class="muted">Dados ao vivo indisponíveis no momento.</p>'; return; }
+  const lst=[...LIVE.estacoes].filter(e=>stFilt==='all'||grupo(e)===stFilt)
+    .sort((a,b)=>(ST_ORDER.indexOf(a.id)+1||99)-(ST_ORDER.indexOf(b.id)+1||99));
+  stCards.innerHTML=lst.map(e=>{
+    const st=statusC(cotasSensor(e),e.nivel), col=ST_COLOR[st], g=gaugeFor(e)?.g, age=(Date.now()-Date.parse(e.hora))/60e3, tr=TREND[e.tendencia];
+    const prefixo=e.id.startsWith('DC')&&!e.id.startsWith('DCSC')?'ITJ-':'';
+    return `<button class="st-card" style="--c:${col}" onclick="openFicha('${e.id}')" aria-label="Abrir ficha de ${e.nome}">
+      <span class="loc">${e.municipio||''} · ${prefixo}${e.id}</span>
+      <span class="tt">${e.nome.replace(/\s*\((SDC-SC|rede DCSC)\)/,'')}</span>
+      <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas estimadas">*</span>':''}</span>
+      <span class="nums"><span><small>Nível</small><b>${fmt(e.nivel)}<span>m</span></b>${tr?`<span class="trend ${tr[1]}" title="${tr[2]}">${tr[0]}</span>`:''}</span>
+        <span><small>Chuva 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
+      <span class="when ${age>60?'late':''}">${fmtDH(e.hora)}${age>60?` · leitura atrasada (${Math.round(age/60)} h)`:''}</span>
+      ${spark(e,col)}
+      <span class="ft"><span>${fonteCurta(e)}</span><span>Nível · últimas 12 h</span></span></button>`; }).join('')||'<p class="muted">Nenhuma estação neste grupo.</p>';
+}
+document.getElementById('stFilter').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return; stFilt=b.dataset.f;
+  stFilter.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); renderCards(); });
+
+function openFicha(id){ if(!sensor(id)) return; fichaId=id; fichaRange=12; renderFicha(); ficha.classList.add('open'); ficha.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden'; setTimeout(()=>ficha.querySelector('.ficha-x').focus(),50); }
+function closeFicha(){ ficha.classList.remove('open'); ficha.setAttribute('aria-hidden','true'); document.body.style.overflow=''; fichaId=null; }
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&fichaId) closeFicha(); });
+function setFichaRange(h){ fichaRange=h; renderFicha(); }
+function renderFicha(){
+  if(!fichaId) return; const e=sensor(fichaId); if(!e) return closeFicha();
+  const c=cotasSensor(e), st=statusC(c,e.nivel), col=ST_COLOR[st], gi=gaugeFor(e), g=gi?.g, tr=TREND[e.tendencia];
+  const pts=serieDesde(e,fichaRange), temCota=c.att!=null;
+  const B=[['1 h',g?.h1],['24 h',g?.h24],['72 h',g?.h72],['4 dias',g?.h96]], mx=Math.max(1,...B.map(b=>b[1]||0));
+  fichaBody.innerHTML=`
+    <div class="src">${fonteCurta(e)} · ${e.id}</div>
+    <h3>${e.nome}</h3>
+    <div class="row"><span class="tag bg-${st}">${ST_LONG[st]}</span><span class="muted small">${e.rio} · ${e.municipio||''}</span>
+      <button style="margin-left:auto;padding:4px 10px;font-size:12px" onclick="verNoMapa('${e.id}')">Ver no mapa</button></div>
+    <div class="tiles">
+      <div class="tile"><small>Último nível publicado</small><div class="big" style="color:${col}">${fmt(e.nivel)} <span>m</span></div>
+        <small>${fmtDH(e.hora)}${tr?` · <span class="${tr[1]}">${tr[0]} ${tr[2]}</span>`:''}</small></div>
+      <div class="tile"><small>Chuva · últimas 24 h</small><div class="big">${g?fmt(g.h24,1):'—'} <span>mm</span></div><small>${g?fmtDH(g.hora):'sem pluviômetro próximo'}</small></div>
+    </div>
+    <div class="box"><h4>Nível do rio <span class="rng">${[12,24,96].map(h=>`<button class="${h===fichaRange?'on':''}" onclick="setFichaRange(${h})">${h===96?'4 dias':h+' h'}</button>`).join(' ')}</span></h4>
+      <div style="position:relative;height:220px">${pts.length>1?'<canvas id="chFicha"></canvas>':'<p class="muted" style="padding-top:80px;text-align:center">Sem série recente de nível</p>'}</div>
+      <p class="muted small" style="margin:8px 0 0">${pts.length} leituras · horário de Brasília${TIDAL.has(e.id)?' · este ponto oscila com a maré':''}</p></div>
+    <div class="box"><h4>Chuva acumulada medida</h4>
+      ${g?`<div class="cols">${B.map(([l,v])=>`<div class="col"><small>${l}</small><div class="bar ${v==null?'nd':''}">${v==null?'':`<i style="height:${Math.max(2,v/mx*100)}%"></i>`}</div><b>${v==null?'—':fmt(v,1)} <span class="muted small">mm</span></b></div>`).join('')}</div>
+        <p class="muted small" style="margin:10px 0 0">Pluviômetro: ${gi.how} · ${g.fonte}. Os acumulados se sobrepõem: o de 24 h já inclui a última hora, por isso não se somam.</p>`
+      :'<p class="muted small">Não há pluviômetro com leitura recente perto desta estação.</p>'}</div>
+    <div class="box"><h4>Cotas ${temCota?(e.cotasEstimadas?'estimadas':'oficiais'):''} de nível</h4>
+      ${temCota?`<div class="cotas"><span class="st-warn">Atenção · <b>${fmt(c.att)} m</b></span><span class="st-alert">Alerta · <b>${fmt(c.alr)} m</b></span><span class="st-crit">Emergência · <b>${fmt(c.emg)} m</b></span></div>
+        ${e.cotasEstimadas?'<p class="muted small" style="margin:8px 0 0">Estimadas a partir de registros de imprensa. Confirme com a Defesa Civil.</p>':''}`
+      :'<p class="muted small" style="margin:0">A Defesa Civil não publica cotas para este ponto. O nível usa uma referência própria do sensor.</p>'}</div>
+    <p class="muted small" style="margin:14px 0 0">Fonte: ${e.fonte}. Em emergência ligue <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</p>`;
+  if(pts.length>1){
+    const longo=fichaRange>24, labels=pts.map(p=>new Date(p[0]).toLocaleString('pt-BR',longo?{day:'2-digit',hour:'2-digit'}:{hour:'2-digit',minute:'2-digit'})+(longo?'h':''));
+    const ds=[{label:'Nível medido',data:pts.map(p=>p[1]),borderColor:'#5eead4',backgroundColor:'rgba(94,234,212,.15)',fill:true,borderWidth:2,pointRadius:0,tension:.25}];
+    [['Atenção',c.att,'#eab308'],['Alerta',c.alr,'#f97316'],['Emergência',c.emg,'#ef4444']].forEach(([l,v,cl])=>{ if(v!=null) ds.push({label:`${l} ${fmt(v)} m`,data:labels.map(()=>v),borderColor:cl,borderWidth:1.2,borderDash:[5,4],pointRadius:0,fill:false}); });
+    mkChart('chFicha',{type:'line',data:{labels,datasets:ds},options:{maintainAspectRatio:false,animation:RM?false:{duration:500},interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{boxWidth:10,font:{size:10}}},tooltip:{callbacks:{label:x=>`${x.dataset.label.replace(/ [\d,]+ m$/,'')}: ${fmt(x.parsed.y)} m`}}},scales:{x:{ticks:{maxTicksLimit:6,font:{size:10}}},y:{ticks:{font:{size:10}},title:{display:true,text:'m'}}}}});
+  }
+}
+function verNoMapa(id){
+  const e=sensor(id); closeFicha(); if(!e||e.lat==null) return;
+  if(b3d.classList.contains('on')) setView3d(false);
+  document.getElementById('map').scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});
+  map.flyTo([e.lat,e.lon],13,{duration:RM?0:1.2});
+  map.once('moveend',()=>stLayer.eachLayer(l=>{ const p=l.getLatLng?.(); if(p&&Math.abs(p.lat-e.lat)<0.003&&Math.abs(p.lng-e.lon)<0.003) l.openPopup(); }));
+}
 function renderLive(){
   if(!LIVE){ tblLive.innerHTML='<tr><td class="muted">Coletor offline.</td></tr>'; return; }
   const order=e=>(/Mirim/.test(e.rio)?0:/A[çc]u/.test(e.rio)?1:2);
@@ -681,7 +833,7 @@ function renderCharts(){
   mkChart('chRain',{type:'bar',data:{labels,datasets:RAIN_PTS.map((p,k)=>({label:p.nome,data:rain.byPt[p.id].slice(a,b),backgroundColor:['#64748b','#a78bfa','#38bdf8','#22d3ee','#34d399','#f472b6'][k],stack:'r'}))},
     options:{maintainAspectRatio:false,animation:false,plugins:{nowLine:{i:i0-a},legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{stacked:true,ticks:{maxTicksLimit:8}},y:{stacked:true,title:{display:true,text:'mm/h'}}}}});
 }
-function recompute(){ if(!rain) return; runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderLive(); renderRainTables(); renderCharts(); paintMap(); }
+function recompute(){ if(!rain) return; runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap(); }
 async function refreshAll(){
   lastUpd.textContent='carregando…';
   const res=await Promise.allSettled([loadRain(),loadTide(),loadLive()]); res.forEach(r=>r.status==='rejected'&&console.error(r.reason));
