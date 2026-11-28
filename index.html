@@ -58,16 +58,49 @@ input[type=range]{accent-color:var(--acc);width:180px}
 a{color:var(--acc)}
 code{background:#0b1220;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .scroll{overflow:auto}
+
+/* ---------- visual: fundo, brilho, entrada, pulsação (efeitos leves, só CSS) ---------- */
+body{background:radial-gradient(1100px 600px at 12% -8%,rgba(56,189,248,.10),transparent 60%),radial-gradient(900px 520px at 100% 0%,rgba(167,139,250,.07),transparent 60%),var(--bg);background-attachment:fixed}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background-image:radial-gradient(rgba(142,160,189,.14) 1px,transparent 1.2px);background-size:22px 22px;-webkit-mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.35) 70%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.35) 70%,transparent 100%)}
+main{position:relative;z-index:1}
+header{background:rgba(11,18,32,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.card{position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(22,34,56,.92),rgba(17,26,46,.92));box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px -16px rgba(0,0,0,.6);transition:border-color .3s,box-shadow .3s}
+.card::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;transition:opacity .35s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(56,189,248,.08),transparent 45%)}
+@media(hover:hover){.card:hover::after{opacity:1}.card:hover{border-color:#2f4466}}
+.card.nofx::after{display:none}
+h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd3fc 50%,#e6edf7 56%,#e6edf7 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s ease-in-out infinite}
+@keyframes shine{0%{background-position:100% 0}60%,100%{background-position:-60% 0}}
+.fx .card{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease,border-color .3s,box-shadow .3s}
+.fx .card.in{opacity:1;transform:none}
+.card.pulse-warn{border-color:#806014}
+.card.pulse-alert{--pc:249,115,22;border-color:rgb(var(--pc));animation:pulse 2.4s ease-in-out infinite}
+.card.pulse-crit{--pc:239,68,68;border-color:rgb(var(--pc));animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--pc),.0),0 0 18px -6px rgba(var(--pc),.35)}50%{box-shadow:0 0 0 3px rgba(var(--pc),.18),0 0 28px -4px rgba(var(--pc),.55)}}
+.kpi .v{font-variant-numeric:tabular-nums}
+.live-dot{animation:blink 2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+/* linha do tempo do deslocamento da cheia */
+.travel{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:6px 2px 2px}
+.tv-node{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:96px;text-align:center;padding-top:4px}
+.tv-dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff;margin-bottom:4px}
+.tv-hop{flex:1;min-width:150px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 6px;position:relative}
+.tv-line{position:absolute;top:11px;left:-30px;right:-30px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.15),rgba(56,189,248,.7),rgba(56,189,248,.15));background-size:200% 100%;animation:flowbar 3s linear infinite;z-index:0}
+@keyframes flowbar{to{background-position:-200% 0}}
+.tv-h{position:relative;z-index:1;margin-top:24px;font-size:20px;font-weight:700}
+.tv-det{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:700px){header{position:static}.travel{flex-direction:column}.tv-hop{min-width:0;padding:6px 0}.tv-line{display:none}.tv-h{margin-top:0;color:var(--acc)}.tv-h::before{content:'↓ '}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fx .card{opacity:1;transform:none}}
 </style>
+<script>document.documentElement.classList.add('fx')</script>
 </head>
 <body>
 <header>
   <div>
-    <h1>Monitor Hidrológico · Bacia do Rio Itajaí-Mirim</h1>
+    <h1><span class="shine">Monitor Hidrológico · Bacia do Rio Itajaí-Mirim</span></h1>
     <small>Vidal Ramos → Botuverá → Brusque → Limoeiro → Canal Retificado · com influência do Itajaí-Açu e da maré</small>
   </div>
   <div class="hdr-right">
-    <span class="pill"><span class="dot" id="liveDot" style="background:#64748b"></span>Sensores: <b id="liveTxt">—</b></span>
+    <span class="pill"><span class="dot live-dot" id="liveDot" style="background:#64748b"></span>Sensores: <b id="liveTxt">—</b></span>
     <span class="pill">Atualizado: <b id="lastUpd">—</b></span>
     <button onclick="refreshAll()">⟳ Atualizar</button>
     
@@ -86,7 +119,7 @@ code{background:#0b1220;border:1px solid var(--line);border-radius:4px;padding:1
     <div class="card kpi"><h2>Maré · Foz</h2><div class="v" id="kTide">—</div><div class="sub" id="kTideSub">—</div></div>
   </div>
 
-  <div class="card s8">
+  <div class="card s8 nofx">
     <h2>Mapa da bacia <span class="row note">
       <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
       <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
@@ -110,6 +143,12 @@ code{background:#0b1220;border:1px solid var(--line);border-radius:4px;padding:1
   <div class="card s12">
     <h2>Itajaí-Mirim · nível medido (linha cheia) e modelo/previsão (tracejado) <span class="note muted">−72 h a +72 h · linha azul vertical = agora</span></h2>
     <div class="chart-box" style="height:360px"><canvas id="chLevels"></canvas></div>
+  </div>
+
+  <div class="card s12">
+    <h2>Tempo de deslocamento da cheia <span class="note muted">quanto o pico leva para chegar de um ponto ao próximo · medido nas cheias registradas pelos sensores</span></h2>
+    <div id="travel" class="travel"></div>
+    <p class="muted small" id="travelNote" style="margin:10px 0 0"></p>
   </div>
 
   <div class="card s6">
@@ -146,7 +185,7 @@ code{background:#0b1220;border:1px solid var(--line);border-radius:4px;padding:1
     <h2>Como funciona a previsão</h2>
     <ol class="muted" style="line-height:1.7;margin:0;padding-left:18px">
       <li><b>Chuva das últimas 72 h</b>: medida pelos pluviômetros da CEMADEN e da Defesa Civil de SC em cada sub-bacia. Onde não há pluviômetro ativo, usa o modelo meteorológico. <b>Chuva das próximas 96 h</b>: previsão do Open-Meteo.</li>
-      <li><b>Escoamento</b>: método SCS Curve Number, que considera o encharcamento do solo pela chuva acumulada. Cada sub-bacia gera um hidrograma unitário triangular, e a vazão é propagada rio abaixo com atraso: Vidal Ramos → Botuverá → Brusque → Limoeiro → canal. A propagação entre Vidal Ramos e Brusque leva cerca de 6 a 10 h, a mesma referência que a Defesa Civil de Brusque usa.</li>
+      <li><b>Escoamento</b>: método SCS Curve Number, que considera o encharcamento do solo pela chuva acumulada. Cada sub-bacia gera um hidrograma unitário triangular, e a vazão é propagada rio abaixo com atraso: Vidal Ramos → Botuverá → Brusque → Limoeiro → canal. O atraso de cada trecho é <b>medido automaticamente</b> nas cheias que os sensores registram (veja "Tempo de deslocamento da cheia"). Antes de haver cheias medidas, vale a referência de 6 a 10 h entre Vidal Ramos e Brusque, que é a da Defesa Civil de Brusque.</li>
       <li><b>Nível</b>: a vazão vira nível por uma curva-chave não linear. O resultado é ancorado na leitura atual de cada sensor (Vidal Ramos, Botuverá, Brusque, Limoeiro, canal) para corrigir o erro de base. No gráfico, compare a linha medida com a tracejada: é assim que se calibra o modelo.</li>
       <li><b>Maré</b>: o sensor do canal retificado oscila cerca de 0,7 m com a maré. O portal ajusta automaticamente o peso e o atraso da maré comparando o sensor DC03 com a maré prevista nas últimas 72 h.</li>
       <li><b>Itajaí-Açu</b>: a variação em Rio do Sul e Blumenau é propagada até Itajaí (cerca de 10 h por trecho). Quando o Açu sobe no centro de Itajaí, ele represa o canal retificado e o curso antigo.</li>
@@ -308,15 +347,21 @@ function obsNow(s){
   if(s.sensor){ const e=sensor(s.sensor); return fresh(e)?{nivel:e.nivel,hora:e.hora,src:'sensor'}:null; }
   return null;
 }
+// tempo de deslocamento: usa o medido nas cheias registradas (2+ cheias = mediana; 1 cheia = média com o valor de referência)
+function lagInfo(s){ const p=LIVE?.propagacao?.[s.id];
+  if(p&&p.n>=2) return {h:p.mediana,src:'medido',n:p.n,p};
+  if(p&&p.n===1) return {h:Math.round((s.lag+p.mediana)/2),src:'parcial',n:1,p};
+  return {h:s.lag,src:'referência',n:0,p}; }
 function runModel(){
   const n=rain.times.length,i0=rain.i0; model={}; const Q={};
+  for(const s of CH) s._lag=s.up?lagInfo(s).h:0;
   TA=tideAligned(); TIDEFIT=fitTide('DC03'); buildAcu(); const bw=acuBackwater();
   for(const s of CH){
     const P=basinRain(s),S=25400/s.cn-254,Ia=0.2*S; let cum=0,prev=0; const inc=[];
     for(let i=0;i<n;i++){ cum+=P[i]; const q=cum>Ia?((cum-Ia)**2)/(cum+0.8*S):0; inc.push(q-prev); prev=q; }
     const uh=triUH(s.tp), q=new Array(n).fill(0);
     for(let i=0;i<n;i++){ if(!inc[i])continue; for(let j=0;j<uh.length&&i+j<n;j++) q[i+j]+=inc[i]*uh[j]; }
-    if(s.up&&Q[s.up]){ const u=Q[s.up]; for(let i=0;i<n;i++) q[i]+=s.alpha*u[Math.max(0,i-s.lag)]; }
+    if(s.up&&Q[s.up]){ const u=Q[s.up]; for(let i=0;i<n;i++) q[i]+=s.alpha*u[Math.max(0,i-s._lag)]; }
     Q[s.id]=q;
     let lvl=q.map(v=>s.base+s.k*Math.pow(Math.max(0,v),0.6));
     if(s.tide!=null){ const tf=(s.tideAuto&&TIDEFIT&&TIDEFIT.r2>0.4)?TIDEFIT:{b:s.tide,lag:s.tideLag}; s._tf=tf;
@@ -414,7 +459,18 @@ function renderHeader(){
       (LIVE.falhas?.length?`<br>⚠ Falha na última coleta: ${LIVE.falhas.join('; ')}`:'')+
       `<br><span style="opacity:.8">A previsão é experimental e não substitui os boletins da Defesa Civil (199).</span>`; }
 }
-function setKpi(v,sub,tag,val,txt,c){ v.textContent=fmt(val)+' m'; sub.textContent=txt; const st=statusC(c,val); tag.className='tag bg-'+st; tag.textContent=ST_LABEL[st]; }
+/* números que sobem até o valor (só quando mudam) */
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tween(el,to,render,ms=900){
+  if(to.some(x=>x==null||isNaN(x))){ el._v=null; el.textContent=render(to); return; }
+  const from=el._v||to.map(()=>0); el._v=to.slice();
+  if(RM||from.every((x,i)=>x===to[i])){ el.textContent=render(to); return; }
+  cancelAnimationFrame(el._raf); const t0=performance.now();
+  const step=t=>{ const k=Math.min(1,(t-t0)/ms), e=1-Math.pow(1-k,3); el.textContent=render(to.map((v,i)=>from[i]+(v-from[i])*e)); if(k<1) el._raf=requestAnimationFrame(step); };
+  el._raf=requestAnimationFrame(step);
+}
+function setKpi(v,sub,tag,val,txt,c){ tween(v,[val],a=>fmt(a[0])+' m'); sub.textContent=txt; const st=statusC(c,val); tag.className='tag bg-'+st; tag.textContent=ST_LABEL[st];
+  const card=tag.closest('.card'); card.classList.remove('pulse-warn','pulse-alert','pulse-crit'); if(st==='warn'||st==='alert'||st==='crit') card.classList.add('pulse-'+st); }
 function renderKPIs(){
   const ic=byId('IC'),f=stats(ic),o=obsNow(ic);
   setKpi(kNow,kNowSub,kNowTag,f.now,o?`sensor DC03 · ${hm(o.hora)}${TIDAL.has('DC03')?' · varia com a maré':''}`:'estimado (sensor sem leitura recente)',f.c);
@@ -422,8 +478,8 @@ function renderKPIs(){
   const bq=byId('BQ'),fb=stats(bq),ob=obsNow(bq);
   setKpi(kBq,kBqSub,kBqTag,fb.now,ob?`sensor ${bq.sensor} · ${hm(ob.hora)} · pico ${fmt(fb.peak)} m em ${fb.peakH} h`:'estimado',fb.c);
   const i0=rain.i0,mir=RAIN_PTS; const past=avg(mir.map(p=>sum(rain.byPt[p.id].slice(Math.max(0,i0-71),i0+1)))), fut=avg(mir.map(p=>sum(rain.byPt[p.id].slice(i0+1,i0+73))));
-  kRain.textContent=`${fmt(past,0)} · ${fmt(fut,0)} mm`;
-  if(tide){ let k=0; tide.times.forEach((t,i)=>{ if(t<=Date.now()) k=i; }); const tr=tide.h[k+1]-tide.h[k]; kTide.textContent=(tide.h[k]>=0?'+':'')+fmt(tide.h[k])+' m';
+  tween(kRain,[past,fut],a=>`${fmt(a[0],0)} · ${fmt(a[1],0)} mm`);
+  if(tide){ let k=0; tide.times.forEach((t,i)=>{ if(t<=Date.now()) k=i; }); const tr=tide.h[k+1]-tide.h[k]; tween(kTide,[tide.h[k]],a=>(a[0]>=0?'+':'')+fmt(a[0])+' m');
     let nk=k+1; while(nk<tide.h.length-1&&Math.sign(tide.h[nk+1]-tide.h[nk])===Math.sign(tr)) nk++;
     kTideSub.textContent=`${tr>0?'▲ enchente':'▼ vazante'} · ${tr>0?'preamar':'baixa-mar'} ${fmt(tide.h[nk])} m às ${hm(tide.times[nk])}`; }
 }
@@ -433,7 +489,7 @@ function renderETA(){
   const bq=stats(byId('BQ')),lm=stats(byId('LM'));
   eta.innerHTML=line(`Atenção ${fmt(f.c.att)} m`,f.tAtt,'bg-warn')+line(`Alerta ${fmt(f.c.alr)} m`,f.tAlr,'bg-alert')+line(`Emergência ${fmt(f.c.emg)} m`,f.tEmg,'bg-crit')+
     `<p style="margin:10px 0 0">Pico previsto: <b>${fmt(f.peak)} m</b> em <b>${f.peakH} h</b> (${f.peak-f.now>=0?'+':''}${fmt(f.peak-f.now)} m).</p>`+
-    `<p class="muted small" style="margin:6px 0 0">Brusque: pico ${fmt(bq.peak)} m em ${bq.peakH} h → Limoeiro: ${fmt(lm.peak)} m em ${lm.peakH} h → canal (+${byId('IC').lag} h). Cotas ${f.c.oficial?'oficiais da Defesa Civil de Itajaí':'estimadas'}.</p>`;
+    `<p class="muted small" style="margin:6px 0 0">Brusque: pico ${fmt(bq.peak)} m em ${bq.peakH} h → Limoeiro: ${fmt(lm.peak)} m em ${lm.peakH} h → canal (+${byId('IC')._lag} h). Cotas ${f.c.oficial?'oficiais da Defesa Civil de Itajaí':'estimadas'}.</p>`;
   const tf=ic._tf, bw=model._bw, bwMax=Math.max(...bw.slice(rain.i0,rain.i0+48));
   const acu=ACU.DC02, blu=ACU.PADKND;
   influ.innerHTML=
@@ -451,6 +507,20 @@ function renderStations(){
       <td><span class="tag bg-${sp}">${fmt(f.peak)} m · ${f.peakH} h</span></td>
       <td class="muted">${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} ${f.c.oficial?'· oficial':'· estimada'}</td></tr>`; }
   tblSt.innerHTML=h;
+}
+function renderTravel(){
+  const fmtD=iso=>new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  let h='', tot=0;
+  CH.forEach((s,k)=>{
+    const f=stats(s), st=statusC(f.c,f.now);
+    if(k>0){ const li=lagInfo(s); tot+=li.h;
+      const badge=li.src==='medido'?`<span class="tag bg-ok">medido em ${li.n} cheias</span>`:li.src==='parcial'?`<span class="tag bg-warn">1 cheia medida</span>`:`<span class="tag bg-na">referência</span>`;
+      const det=li.p?.eventos?.length?li.p.eventos.map(e=>`${fmtD(e.pico)}: ${e.horas} h (+${fmt(e.subidaMontante,1)} m)`).join(' · '):'aguardando a próxima cheia';
+      h+=`<div class="tv-hop"><div class="tv-line"></div><div class="tv-h" data-num="${li.h}">${li.h} h</div>${badge}<div class="muted small tv-det" title="${det}">${det}</div></div>`; }
+    h+=`<div class="tv-node"><span class="tv-dot" style="background:${ST_COLOR[st]};box-shadow:0 0 0 4px ${ST_COLOR[st]}33"></span><b>${s.nome.replace('Itajaí · ','')}</b><span class="muted small">${fmt(f.now)} m</span></div>`;
+  });
+  travel.innerHTML=h;
+  travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Antes disso, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
 function renderLive(){
   if(!LIVE){ tblLive.innerHTML='<tr><td class="muted">Coletor offline.</td></tr>'; return; }
@@ -502,13 +572,24 @@ function renderCharts(){
   mkChart('chRain',{type:'bar',data:{labels,datasets:RAIN_PTS.map((p,k)=>({label:p.nome,data:rain.byPt[p.id].slice(a,b),backgroundColor:['#64748b','#a78bfa','#38bdf8','#22d3ee','#34d399','#f472b6'][k],stack:'r'}))},
     options:{maintainAspectRatio:false,animation:false,plugins:{nowLine:{i:i0-a},legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{stacked:true,ticks:{maxTicksLimit:8}},y:{stacked:true,title:{display:true,text:'mm/h'}}}}});
 }
-function recompute(){ if(!rain) return; runModel(); renderHeader(); renderKPIs(); renderETA(); renderStations(); renderLive(); renderRainTables(); renderCharts(); paintMap(); }
+function recompute(){ if(!rain) return; runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderLive(); renderRainTables(); renderCharts(); paintMap(); }
 async function refreshAll(){
   lastUpd.textContent='carregando…';
   const res=await Promise.allSettled([loadRain(),loadTide(),loadLive()]); res.forEach(r=>r.status==='rejected'&&console.error(r.reason));
   if(!rain){ lastUpd.textContent='erro ao obter chuva'; return; }
   applyObsRain(); recompute(); lastUpd.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 }
+/* entrada suave dos cartões ao rolar + brilho que segue o mouse */
+(function(){
+  const cards=document.querySelectorAll('.card');
+  if('IntersectionObserver' in window){ const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }),{rootMargin:'0px 0px -40px 0px'});
+    cards.forEach((c,i)=>{ c.style.transitionDelay=Math.min(i,6)*40+'ms'; io.observe(c); });
+    // os cartões só aparecem uma vez; depois tira o atraso para não atrapalhar o hover
+    setTimeout(()=>cards.forEach(c=>c.style.transitionDelay=''),1500); }
+  else cards.forEach(c=>c.classList.add('in'));
+  if(matchMedia('(hover:hover)').matches) document.addEventListener('pointermove',e=>{ const c=e.target.closest&&e.target.closest('.card'); if(!c) return;
+    const r=c.getBoundingClientRect(); c.style.setProperty('--mx',(e.clientX-r.left)+'px'); c.style.setProperty('--my',(e.clientY-r.top)+'px'); },{passive:true});
+})();
 initMap(); refreshAll(); setInterval(refreshAll,5*60e3);
 window.addEventListener('resize',()=>map.invalidateSize());
 </script>

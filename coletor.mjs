@@ -196,6 +196,65 @@ async function atualizarHistorico(est) {
   return h;
 }
 
+// ---------- Tempo de deslocamento da cheia ----------
+// Para cada trecho (montante → jusante) procura picos de cheia no histórico de montante e mede
+// quantas horas depois o pico chega a jusante. Os eventos ficam em dados/propagacao.json
+// e nunca expiram, então a estimativa melhora a cada cheia registrada.
+const TRECHOS = [
+  // [id no portal, sensor montante, sensor jusante, subida mínima montante (m), jusante tem maré]
+  ['BT', 'DCSC-00024', 'DCSC-00018', 0.5, false],  // Vidal Ramos → Botuverá
+  ['BQ', 'DCSC-00018', 'DCSC-00019', 0.5, false],  // Botuverá → Brusque
+  ['LM', 'DCSC-00019', 'DC10', 0.5, false],        // Brusque → Limoeiro
+  ['IC', 'DC10', 'DC03', 0.4, true],               // Limoeiro → canal retificado
+];
+const PROP = path.join(DADOS, 'propagacao.json');
+function porHora(h) {
+  const m = new Map();
+  for (const [t, val] of h || []) { if (val == null) continue; const k = Math.floor(Date.parse(t) / 3600e3); const a = m.get(k) || [0, 0]; a[0] += val; a[1]++; m.set(k, a); }
+  const s = new Map(); for (const [k, [a, n]] of m) s.set(k, a / n); return s;
+}
+// média móvel centrada de 13 h (um ciclo de maré), para tirar a oscilação da maré
+function semMare(s) {
+  const o = new Map();
+  for (const k of s.keys()) { let a = 0, n = 0; for (let j = k - 6; j <= k + 6; j++) if (s.has(j)) { a += s.get(j); n++; } if (n >= 9) o.set(k, a / n); }
+  return o;
+}
+function picos(up, minSubida) {
+  const ks = [...up.keys()].sort((a, b) => a - b); if (!ks.length) return [];
+  const fim = ks.at(-1), out = [];
+  for (const t of ks) {
+    if (t + 12 > fim) break;   // pico ainda não terminou
+    const v = up.get(t); let ok = true, min = v;
+    for (let j = t - 24; j <= t + 12 && ok; j++) { const x = up.get(j); if (x == null || j === t) continue;
+      if ((j < t && j >= t - 12 && x >= v) || (j > t && x > v)) ok = false; if (j < t) min = Math.min(min, x); }
+    if (ok && v - min >= minSubida) out.push({ t, subida: v - min });
+  }
+  return out;
+}
+async function calcularPropagacao(historicos) {
+  let salvo = {}; try { salvo = JSON.parse(await fs.readFile(PROP, 'utf8')); } catch {}
+  const res = {};
+  for (const [id, de, para, minSubida, mare] of TRECHOS) {
+    const ev = new Map((salvo[id] || []).map(e => [e.pico, e]));
+    const up = porHora(historicos[de]); let dn = porHora(historicos[para]); if (mare) dn = semMare(dn);
+    const fimDn = Math.max(-Infinity, ...dn.keys());
+    for (const p of picos(up, minSubida)) {
+      if (p.t + 30 > fimDn) continue;   // espera a cheia chegar a jusante
+      let best = null, min = Infinity;
+      for (let j = p.t - 12; j <= p.t + 30; j++) { const x = dn.get(j); if (x == null) continue; if (j <= p.t) min = Math.min(min, x); if (j >= p.t && (!best || x > best.v)) best = { j, v: x }; }
+      if (!best || best.j >= p.t + 30 || !isFinite(min) || best.v - min < 0.15) continue;  // sem resposta clara a jusante
+      const pico = new Date(p.t * 3600e3).toISOString();
+      ev.set(pico, { pico, horas: best.j - p.t, subidaMontante: +p.subida.toFixed(2), subidaJusante: +(best.v - min).toFixed(2) });
+    }
+    const lista = [...ev.values()].sort((a, b) => a.pico < b.pico ? -1 : 1);
+    salvo[id] = lista;
+    const hs = lista.map(e => e.horas).sort((a, b) => a - b);
+    res[id] = { de, para, eventos: lista.slice(-10), n: hs.length, mediana: hs.length ? hs[Math.floor((hs.length - 1) / 2)] : null };
+  }
+  await fs.writeFile(PROP, JSON.stringify(salvo));
+  return res;
+}
+
 // ---------- Ciclo ----------
 let ultimo = null;
 async function ciclo() {
@@ -217,6 +276,7 @@ async function ciclo() {
       saida.estacoes.push({ ...resto, serie: [...porQuarto.values()] });
     }
   } catch (e) { saida.falhas.push('níveis: ' + e.message); }
+  try { saida.propagacao = await calcularPropagacao(historicos); } catch (e) { log('propagação falhou:', e.message); }
   try { saida.chuva = await coletarChuva(); } catch (e) { saida.falhas.push('chuva CEMADEN: ' + e.message); }
   saida.chuva = saida.chuva.concat(sdc.chuva);
   await fs.mkdir(DADOS, { recursive: true });

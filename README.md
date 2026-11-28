@@ -16,7 +16,9 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 
 ## Como funciona online
 
-O GitHub Actions (`.github/workflows/coletar.yml`) roda `node coletor.mjs --uma-vez` a cada 15 minutos. O histórico dos sensores (até 60 dias) fica no ramo `dados`, e o site é publicado no GitHub Pages.
+O GitHub Actions (`.github/workflows/coletar.yml`) roda `node coletor.mjs --uma-vez` a cada 15 minutos. O histórico dos sensores (até 60 dias) fica no ramo `dados`, e o site é publicado no GitHub Pages. Cada execução agenda a próxima, porque o cron do GitHub é pouco confiável.
+
+As cheias encontradas no histórico ficam guardadas em `dados/propagacao.json`, que não expira. Esse arquivo registra quantas horas o pico leva de um ponto ao próximo, e a previsão usa esses tempos medidos.
 
 Primeira configuração no GitHub: **Settings → Pages → Source: GitHub Actions**.
 
