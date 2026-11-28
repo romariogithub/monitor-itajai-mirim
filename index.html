@@ -89,6 +89,26 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .tv-h{position:relative;z-index:1;margin-top:24px;font-size:20px;font-weight:700}
 .tv-det{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:700px){header{position:static}.travel{flex-direction:column}.tv-hop{min-width:0;padding:6px 0}.tv-line{display:none}.tv-h{margin-top:0;color:var(--acc)}.tv-h::before{content:'↓ '}}
+/* aba 3D */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;text-transform:none;letter-spacing:0}
+.seg button{border:0;border-radius:0;padding:5px 11px;font-size:12px;background:transparent;color:var(--mut)}
+.seg button.on{background:#0e4a6b;color:#fff}
+#map3dWrap{position:relative}
+#map3d{height:600px;border-radius:10px;background:#0b1220}
+.m3d-bar{position:absolute;left:10px;bottom:28px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+.m3d-bar button{background:rgba(11,18,32,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:12px;padding:6px 10px}
+.m3d-bar button.on{border-color:var(--acc);color:var(--acc)}
+.m3d-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);pointer-events:none;z-index:1}
+.m3d-mk{display:flex;align-items:center;gap:6px;cursor:pointer;transform:translateY(-2px)}
+.m3d-mk i{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 4px rgba(0,0,0,.35),0 0 14px var(--c)}
+.m3d-mk.sm i{width:10px;height:10px;border-width:1.5px}
+.m3d-mk span{background:rgba(11,18,32,.85);border:1px solid #24324d;border-radius:6px;padding:1px 6px;font-size:11px;color:#e6edf7;white-space:nowrap}
+.m3d-mk span b{color:var(--c)}
+.maplibregl-popup-content{background:#111a2e;color:#e6edf7;border:1px solid #24324d;border-radius:8px;font-size:13px;line-height:1.5}
+.maplibregl-popup-tip{border-top-color:#111a2e!important;border-bottom-color:#111a2e!important}
+.maplibregl-popup-close-button{color:#8ea0bd}
+.maplibregl-ctrl-attrib{background:rgba(11,18,32,.7)!important;color:#8ea0bd}.maplibregl-ctrl-attrib a{color:#8ea0bd}
+@media(max-width:700px){#map,#map3d{height:460px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fx .card{opacity:1;transform:none}}
 </style>
 <script>document.documentElement.classList.add('fx')</script>
@@ -120,11 +140,20 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
   </div>
 
   <div class="card s8 nofx">
-    <h2>Mapa da bacia <span class="row note">
+    <h2><span class="row" style="gap:12px">Mapa da bacia <span class="seg"><button id="b2d" class="on" onclick="setView3d(false)">Mapa</button><button id="b3d" onclick="setView3d(true)">Bacia em 3D</button></span></span> <span class="row note">
       <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
       <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
     </span></h2>
     <div id="map"></div>
+    <div id="map3dWrap" style="display:none">
+      <div id="map3d"></div>
+      <div class="m3d-bar">
+        <button onclick="fly3d('geral')">Visão geral</button><button onclick="fly3d('VR')">Vidal Ramos</button><button onclick="fly3d('BQ')">Brusque</button><button onclick="fly3d('IC')">Itajaí</button>
+        <button id="bSpin" onclick="spin3d()">⟳ Girar</button>
+      </div>
+      <div id="m3dMsg" class="m3d-msg">Carregando relevo…</div>
+    </div>
+    <div class="legend" id="legend3d" style="display:none"><span>Relevo real com altura exagerada 1,6× · satélite Esri · relevo AWS Terrain Tiles · no computador, segure o botão direito e arraste para inclinar e girar; no celular, use dois dedos</span></div>
     <div class="legend">
       <span><i style="background:var(--ok)"></i>Normal</span><span><i style="background:var(--warn)"></i>Atenção</span>
       <span><i style="background:var(--alert)"></i>Alerta</span><span><i style="background:var(--crit)"></i>Emergência</span>
@@ -405,20 +434,32 @@ function mapNodes(mode){
   return {mir,can,acu};
 }
 function nearest(nodes,lat,lon){ let b=null,bd=1e9; for(const s of nodes){ const d=(s.lat-lat)**2+((s.lon-lon)*0.89)**2; if(d<bd){bd=d;b=s;} } return b; }
-function drawRiver(geom,nodes,thin){
-  if(!nodes.length) return;
+// divide cada linha do rio em trechos, cada um com a cor da estação mais próxima (usado no 2D e no 3D)
+function riverSegs(geom,nodes,thin){
+  const out=[]; if(!nodes.length) return out;
   for(const line of geom){
     let seg=[line[0]],cur=nearest(nodes,...line[0]);
     const flush=s=>{ if(seg.length<2) return; const st=statusC(s.c,s.v), span=(s.c.emg??s.v+1)-(s.base??0);
       const rel=Math.max(0.05,Math.min(1,s.c.att!=null?(s.v-(s.c.att-span*0.5))/(s.c.emg-(s.c.att-span*0.5)):0.2));
-      const w=(thin?3:4)+rel*5;
-      L.polyline(seg,{color:'#0b1220',weight:w+4,opacity:.8,interactive:false}).addTo(riverLayer);
-      const pl=L.polyline(seg,{color:ST_COLOR[st],weight:w,opacity:.95,className:'flow'}).addTo(riverLayer);
-      setTimeout(()=>{ const el=pl.getElement(); if(el) el.style.animationDuration=(3.6-3.0*rel).toFixed(2)+'s'; },0);
-      pl.bindTooltip(`${s.nome}: ${fmt(s.v)} m · ${ST_LABEL[st]}`,{sticky:true}); };
+      out.push({seg,st,rel,w:(thin?3:4)+rel*5,label:`${s.nome}: ${fmt(s.v)} m · ${ST_LABEL[st]}`}); };
     for(let i=1;i<line.length;i++){ const s=nearest(nodes,...line[i]); seg.push(line[i]); if(s!==cur){ flush(cur); seg=[line[i]]; cur=s; } }
     flush(cur);
   }
+  return out;
+}
+function drawRiver(geom,nodes,thin){
+  for(const r of riverSegs(geom,nodes,thin)){
+    L.polyline(r.seg,{color:'#0b1220',weight:r.w+4,opacity:.8,interactive:false}).addTo(riverLayer);
+    const pl=L.polyline(r.seg,{color:ST_COLOR[r.st],weight:r.w,opacity:.95,className:'flow'}).addTo(riverLayer);
+    setTimeout(()=>{ const el=pl.getElement(); if(el) el.style.animationDuration=(3.6-3.0*r.rel).toFixed(2)+'s'; },0);
+    pl.bindTooltip(r.label,{sticky:true});
+  }
+}
+// trechos de todos os rios para o modo escolhido (agora / máximo 24 h)
+function allRiverSegs(mode){
+  const N=mapNodes(mode), G=window.RIVER_GEOM||[];
+  return [...riverSegs((window.RIVER_ACU||[]).map(w=>w.p),N.acu,true),
+    ...riverSegs(G.filter(w=>!w.c).map(w=>w.p),N.mir), ...riverSegs(G.filter(w=>w.c).map(w=>w.p),N.can)];
 }
 function paintMap(){
   if(!map||!model) return;
@@ -444,7 +485,69 @@ function paintMap(){
     const c=f24>80?'#ef4444':f24>50?'#f97316':f24>25?'#eab308':'#38bdf8';
     L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div style="width:13px;height:13px;background:${c};transform:rotate(45deg);border:2px solid #fff;border-radius:2px"></div>`,iconSize:[13,13]})})
       .addTo(rainLayer).bindPopup(`<b>${p.nome}</b><br>Últimas 72 h: <b>${fmt(p72,1)} mm</b> ${rain.obsN[p.id]?`(medida: ${rain.obsN[p.id]} pluviômetro(s))`:'(modelo)'}<br>Próximas 24 h: <b>${fmt(f24,0)} mm</b><br>Próximas 72 h: ${fmt(f72,0)} mm`); }
+  paint3d();
 }
+
+/* ============================ BACIA EM 3D (opcional) ============================ */
+// MapLibre só é baixado quando a pessoa abre a aba, para não pesar no carregamento.
+let map3d=null, m3dMarkers=[], m3dSpin=false, m3dLoading=false;
+const V3D={geral:{center:[-49.0,-27.16],zoom:9.35,pitch:60,bearing:-112},VR:{center:[-49.34,-27.36],zoom:12,pitch:66,bearing:-100},
+  BQ:{center:[-48.93,-27.10],zoom:12.3,pitch:62,bearing:-110},IC:{center:[-48.70,-26.92],zoom:12.2,pitch:58,bearing:-95}};
+function loadMapLibre(){ return new Promise((ok,err)=>{ if(window.maplibregl) return ok();
+  const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(l);
+  const s=document.createElement('script'); s.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'; s.onload=ok; s.onerror=()=>err(new Error('não foi possível carregar o 3D')); document.head.appendChild(s); }); }
+async function setView3d(on){
+  b2d.classList.toggle('on',!on); b3d.classList.toggle('on',on);
+  document.getElementById('map').style.display=on?'none':''; map3dWrap.style.display=on?'':'none'; legend3d.style.display=on?'':'none';
+  if(!on){ spin3d(false); map.invalidateSize(); return; }
+  if(map3d){ map3d.resize(); paint3d(); return; }
+  if(m3dLoading) return; m3dLoading=true;
+  try{ await loadMapLibre(); init3d(); }catch(e){ m3dMsg.textContent='⚠ '+e.message+'. Verifique a conexão e tente de novo.'; m3dLoading=false; }
+}
+function init3d(){
+  const dem={type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:14};
+  map3d=new maplibregl.Map({container:'map3d',...V3D.geral,maxPitch:80,attributionControl:{compact:true},
+    style:{version:8,
+      sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'© Esri'},
+        dem:{...dem,attribution:'Relevo: AWS Terrain Tiles'}, demHs:dem},
+      layers:[{id:'bg',type:'background',paint:{'background-color':'#0b1220'}},
+        {id:'sat',type:'raster',source:'sat',paint:{'raster-saturation':-0.25,'raster-brightness-max':0.82,'raster-contrast':0.05}},
+        {id:'hs',type:'hillshade',source:'demHs',paint:{'hillshade-exaggeration':0.3,'hillshade-shadow-color':'#0b1220','hillshade-highlight-color':'#ffffff'}}],
+      terrain:{source:'dem',exaggeration:1.6}}});
+  map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-right');
+  map3d.on('load',()=>{
+    m3dMsg.style.display='none';
+    map3d.addSource('rios',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    const lay={'line-join':'round','line-cap':'round'};
+    map3d.addLayer({id:'rios-borda',type:'line',source:'rios',layout:lay,paint:{'line-color':'#0b1220','line-opacity':.75,'line-width':['+',['get','w'],3]}});
+    map3d.addLayer({id:'rios-brilho',type:'line',source:'rios',layout:lay,paint:{'line-color':['get','color'],'line-opacity':.35,'line-blur':6,'line-width':['*',['get','w'],2.6]}});
+    map3d.addLayer({id:'rios',type:'line',source:'rios',layout:lay,paint:{'line-color':['get','color'],'line-width':['get','w']}});
+    map3d.on('click','rios',e=>new maplibregl.Popup().setLngLat(e.lngLat).setHTML(e.features[0].properties.label).addTo(map3d));
+    map3d.on('mouseenter','rios',()=>map3d.getCanvas().style.cursor='pointer'); map3d.on('mouseleave','rios',()=>map3d.getCanvas().style.cursor='');
+    paint3d();
+  });
+  map3d.on('error',e=>console.warn('3D:',e?.error?.message||e));
+  ['mousedown','touchstart','wheel'].forEach(ev=>map3d.getCanvasContainer().addEventListener(ev,()=>spin3d(false),{passive:true}));
+}
+function paint3d(){
+  if(!map3d||!map3d.getSource('rios')||!model) return;
+  const mode=document.querySelector('input[name=mmode]:checked').value;
+  map3d.getSource('rios').setData({type:'FeatureCollection',features:allRiverSegs(mode).map(r=>({type:'Feature',
+    properties:{color:ST_COLOR[r.st],w:r.w,label:r.label},geometry:{type:'LineString',coordinates:r.seg.map(([la,lo])=>[lo,la])}}))});
+  m3dMarkers.forEach(m=>m.remove()); m3dMarkers=[];
+  const mk=(lon,lat,nome,v,st,html,small)=>{ const el=document.createElement('div'); el.className='m3d-mk'+(small?' sm':''); el.style.setProperty('--c',ST_COLOR[st]);
+    el.innerHTML=`<i style="background:${ST_COLOR[st]}"></i><span>${nome} <b>${fmt(v)} m</b></span>`;
+    m3dMarkers.push(new maplibregl.Marker({element:el,anchor:'left'}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup({offset:14}).setHTML(html)).addTo(map3d)); };
+  for(const s of CH){ const f=stats(s), v=mode==='now'?f.now:f.max24, st=statusC(f.c,v);
+    mk(s.lon,s.lat,s.nome.replace('Itajaí · ',''),v,st,`<b>${s.nome}</b><br>${mode==='now'?'Agora':'Máximo nas próximas 24 h'}: <b>${fmt(v)} m</b> · ${ST_LABEL[st]}<br>Pico previsto: <b>${fmt(f.peak)} m</b> em ${f.peakH} h<br>Cotas ${f.c.oficial?'oficiais':'estimadas'}: ${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} m`); }
+  for(const id of ['PADKND','DCSC-00005','DC02']){ const a=ACU[id]; if(!a||a.e.lat==null) continue; let v=a.e.nivel;
+    if(mode==='f24') for(let i=rain.i0;i<=rain.i0+24;i++) if(a.full[i]!=null) v=Math.max(v,a.full[i]);
+    const st=statusC(cotasSensor(a.e),v), nm=a.e.nome.replace(/^Rio Itaja.-A.u.? ?[-–] ?/,'');
+    mk(a.e.lon,a.e.lat,'Açu · '+nm,v,st,`<b>Itajaí-Açu · ${nm}</b><br>Nível: <b>${fmt(v)} m</b> · ${ST_LABEL[st]}`,true); }
+}
+function fly3d(k){ if(!map3d) return; spin3d(false); map3d.flyTo({...(V3D[k]||V3D.geral),duration:2600,essential:true}); }
+function spin3d(on){ if(on===undefined) on=!m3dSpin; m3dSpin=on; if(typeof bSpin!=='undefined') bSpin.classList.toggle('on',on);
+  if(!on||!map3d) return; const step=()=>{ if(!m3dSpin) return; map3d.easeTo({bearing:map3d.getBearing()+12,duration:2000,easing:t=>t}); map3d.once('moveend',()=>m3dSpin&&step()); }; step(); }
 
 /* ============================ UI ============================ */
 function renderHeader(){
