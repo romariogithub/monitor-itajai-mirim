@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor Hidrológico — Bacia do Rio Itajaí-Mirim</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="river.js"></script>
+<style>
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#162238;--line:#24324d;--txt:#e6edf7;--mut:#8ea0bd;--ok:#22c55e;--warn:#eab308;--alert:#f97316;--crit:#ef4444;--acc:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0d1730,#0b1220);position:sticky;top:0;z-index:1000;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}
+header small{color:var(--mut);display:block;font-size:12px;margin-top:2px}
+.hdr-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mut)}
+.pill b{color:var(--txt)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit;font-size:13px}
+button:hover{border-color:var(--acc)} button.pri{background:#0e4a6b;border-color:#1b6d99}
+main{padding:18px 22px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:0 0 10px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 .note{text-transform:none;letter-spacing:0;font-weight:400}
+.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+.kpis{grid-column:span 12;display:grid;gap:16px;grid-template-columns:repeat(5,1fr)}
+@media(max-width:1100px){.s4,.s5,.s6,.s7,.s8{grid-column:span 12}.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1}
+.kpi .sub{color:var(--mut);font-size:12px;margin-top:4px}
+.tag{display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:600}
+.kpi .tag{margin-top:8px}
+#map{height:600px;border-radius:10px}
+.st-ok{color:var(--ok)}.st-warn{color:var(--warn)}.st-alert{color:var(--alert)}.st-crit{color:var(--crit)}
+.bg-ok{background:#14532d;color:#bbf7d0}.bg-warn{background:#713f12;color:#fef08a}.bg-alert{background:#7c2d12;color:#fed7aa}.bg-crit{background:#7f1d1d;color:#fecaca}.bg-na{background:#1f2937;color:#9ca3af}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12px}
+td input,.inp{width:70px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:4px 6px;font:inherit}
+.banner{grid-column:span 12;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5}
+.banner.warn{background:#3b2a07;border:1px solid #806014;color:#fde68a}
+.banner.info{background:#0c2a3d;border:1px solid #1b5a7d;color:#bae6fd}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:22px;height:5px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--mut)} .small{font-size:12px}
+input[type=range]{accent-color:var(--acc);width:180px}
+.flow{stroke-dasharray:10 14;animation:flow linear infinite}
+@keyframes flow{to{stroke-dashoffset:-48}}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111a2e;color:#e6edf7}
+.leaflet-popup-content{font-size:13px;line-height:1.5}
+.leaflet-container{background:#0b1220}
+.lbl{background:rgba(11,18,32,.85);color:#e6edf7;border:1px solid #24324d;border-radius:6px;padding:1px 6px;font-size:11px;box-shadow:none}
+.lbl:before{display:none}
+.chart-box{position:relative;height:300px}
+a{color:var(--acc)}
+code{background:#0b1220;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.scroll{overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Monitor Hidrológico · Bacia do Rio Itajaí-Mirim</h1>
+    <small>Vidal Ramos → Botuverá → Brusque → Limoeiro → Canal Retificado · com influência do Itajaí-Açu e da maré</small>
+  </div>
+  <div class="hdr-right">
+    <span class="pill"><span class="dot" id="liveDot" style="background:#64748b"></span>Sensores: <b id="liveTxt">—</b></span>
+    <span class="pill">Atualizado: <b id="lastUpd">—</b></span>
+    <button onclick="refreshAll()">⟳ Atualizar</button>
+    
+  </div>
+</header>
+
+<main>
+  <div class="banner warn" id="bannerOff" style="display:none">⚠ <b>O coletor não está rodando</b>, então os níveis ao vivo não estão disponíveis. Abra um terminal nesta pasta e rode <code>node coletor.mjs</code>, depois acesse <b>http://localhost:8000</b>. Chuva prevista e maré continuam funcionando.</div>
+  <div class="banner info" id="bannerOn" style="display:none"></div>
+
+  <div class="kpis">
+    <div class="card kpi"><h2>Canal Retificado · agora</h2><div class="v" id="kNow">—</div><div class="sub" id="kNowSub">—</div><span class="tag bg-na" id="kNowTag">—</span></div>
+    <div class="card kpi"><h2>Pico previsto · Canal</h2><div class="v" id="kPeak">—</div><div class="sub" id="kPeakSub">—</div><span class="tag bg-na" id="kPeakTag">—</span></div>
+    <div class="card kpi"><h2>Brusque · agora</h2><div class="v" id="kBq">—</div><div class="sub" id="kBqSub">—</div><span class="tag bg-na" id="kBqTag">—</span></div>
+    <div class="card kpi"><h2>Chuva na bacia</h2><div class="v" id="kRain">—</div><div class="sub" id="kRainSub">medida 72 h · prevista 72 h</div></div>
+    <div class="card kpi"><h2>Maré · Foz</h2><div class="v" id="kTide">—</div><div class="sub" id="kTideSub">—</div></div>
+  </div>
+
+  <div class="card s8">
+    <h2>Mapa da bacia <span class="row note">
+      <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
+      <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
+    </span></h2>
+    <div id="map"></div>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>Normal</span><span><i style="background:var(--warn)"></i>Atenção</span>
+      <span><i style="background:var(--alert)"></i>Alerta</span><span><i style="background:var(--crit)"></i>Emergência</span>
+      <span>● sensor ao vivo · ○ estimado (sem sensor) · ◆ chuva · a animação do rio acelera com o nível</span>
+    </div>
+  </div>
+
+  <div class="card s4">
+    <h2>Previsão para o canal retificado</h2>
+    <div id="eta"></div>
+    <hr style="border-color:var(--line);margin:14px 0">
+    <h2>Simulador: "e se chover mais?"</h2>
+    <div class="row"><span class="muted">Chuva extra</span><input type="range" id="extraMM" min="0" max="250" step="5" value="0" oninput="onSim()"><b id="extraMMv">0 mm</b></div>
+    <div class="row" style="margin-top:6px"><span class="muted">em</span><input type="range" id="extraH" min="3" max="48" step="3" value="12" oninput="onSim()"><b id="extraHv">12 h</b></div>
+    <p class="muted small">A chuva extra é espalhada igualmente sobre toda a bacia do Itajaí-Mirim a partir de agora.</p>
+    <hr style="border-color:var(--line);margin:14px 0">
+    <h2>Influências no canal</h2>
+    <div id="influ" class="small"></div>
+  </div>
+
+  <div class="card s12">
+    <h2>Itajaí-Mirim · nível medido (linha cheia) e modelo/previsão (tracejado) <span class="note muted">−72 h a +72 h · linha azul vertical = agora</span></h2>
+    <div class="chart-box" style="height:360px"><canvas id="chLevels"></canvas></div>
+  </div>
+
+  <div class="card s6">
+    <h2>Itajaí-Açu · medido e tendência <span class="note muted">tracejado = projeção experimental</span></h2>
+    <div class="chart-box"><canvas id="chAcu"></canvas></div>
+  </div>
+  <div class="card s6">
+    <h2>Maré · modelo vs. sensor da foz</h2>
+    <div class="chart-box"><canvas id="chTide"></canvas></div>
+    <p class="muted small" style="margin:6px 0 0">Azul: nível do mar previsto (Open-Meteo). Laranja: sensor DC01 na foz, com referência própria. A <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/mares?municipio_id=1" target="_blank">tábua de marés oficial</a> está no portal da Defesa Civil de Itajaí.</p>
+  </div>
+
+  <div class="card s7">
+    <h2>Cadeia do Itajaí-Mirim <span class="note muted">de montante para jusante</span></h2>
+    <div class="scroll"><table id="tblSt"></table></div>
+  </div>
+  <div class="card s5">
+    <h2>Chuva por sub-bacia</h2>
+    <div class="chart-box" style="height:220px"><canvas id="chRain"></canvas></div>
+    <div class="scroll" style="margin-top:8px"><table id="tblRain"></table></div>
+  </div>
+
+  <div class="card s12">
+    <h2>Rede de telemetria ao vivo <span class="note muted">cotas oficiais publicadas pela Defesa Civil</span></h2>
+    <div class="scroll"><table id="tblLive"></table></div>
+  </div>
+
+  <div class="card s12">
+    <h2>Pluviômetros na bacia <span class="note muted">CEMADEN e Defesa Civil de SC · acumulados medidos</span></h2>
+    <div class="scroll" style="max-height:360px"><table id="tblCem"></table></div>
+  </div>
+  <details class="card s12" id="cfg">
+    <summary style="cursor:pointer;color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.8px;font-weight:600">Parâmetros do modelo (avançado)</summary>
+    <div class="row" style="margin:12px 0 10px">
+      <button class="pri" onclick="saveCfg()">Salvar e recalcular</button><button onclick="resetCfg()">Restaurar padrões</button>
+    </div>
+    <div class="scroll"><table id="tblCfg"></table></div>
+    <p class="muted small">Quando o sensor publica cotas oficiais (Brusque, Limoeiro, canal), elas substituem as daqui. As cotas de Vidal Ramos e Botuverá são estimativas, definidas no coletor. CN = curve number do solo (SCS). tp = horas até o pico do hidrograma local. Ganho = coeficiente da curva-chave (subida = ganho × vazão^0,6). α = fração da vazão de montante que chega. Atraso = horas de propagação desde a estação de montante. Maré β = metros de nível por metro de maré, calibrado automaticamente quando "auto" está marcado. γ Açu = metros de represamento por metro de subida do Itajaí-Açu no centro de Itajaí.</p>
+  </details>
+
+  <div class="card s12">
+    <h2>Como funciona a previsão</h2>
+    <ol class="muted" style="line-height:1.7;margin:0;padding-left:18px">
+      <li><b>Chuva das últimas 72 h</b>: medida pelos pluviômetros da CEMADEN e da Defesa Civil de SC em cada sub-bacia. Onde não há pluviômetro ativo, usa o modelo meteorológico. <b>Chuva das próximas 96 h</b>: previsão do Open-Meteo.</li>
+      <li><b>Escoamento</b>: método SCS Curve Number, que considera o encharcamento do solo pela chuva acumulada. Cada sub-bacia gera um hidrograma unitário triangular, e a vazão é propagada rio abaixo com atraso: Vidal Ramos → Botuverá → Brusque → Limoeiro → canal. A propagação entre Vidal Ramos e Brusque leva cerca de 6 a 10 h, a mesma referência que a Defesa Civil de Brusque usa.</li>
+      <li><b>Nível</b>: a vazão vira nível por uma curva-chave não linear. O resultado é ancorado na leitura atual de cada sensor (Vidal Ramos, Botuverá, Brusque, Limoeiro, canal) para corrigir o erro de base. No gráfico, compare a linha medida com a tracejada: é assim que se calibra o modelo.</li>
+      <li><b>Maré</b>: o sensor do canal retificado oscila cerca de 0,7 m com a maré. O portal ajusta automaticamente o peso e o atraso da maré comparando o sensor DC03 com a maré prevista nas últimas 72 h.</li>
+      <li><b>Itajaí-Açu</b>: a variação em Rio do Sul e Blumenau é propagada até Itajaí (cerca de 10 h por trecho). Quando o Açu sobe no centro de Itajaí, ele represa o canal retificado e o curso antigo.</li>
+      <li>Vidal Ramos e Botuverá vêm da rede estadual da Defesa Civil de SC (as estações antigas do site de Brusque pararam em 04/2026). As cotas desses dois pontos ainda são estimativas: transbordo em cerca de 3,5 m em Vidal Ramos e 7,5 m em Botuverá, segundo levantamentos de imprensa. Confirme com a Defesa Civil.</li>
+    </ol>
+  </div>
+
+  <div class="card s12">
+    <h2>Fontes e boas práticas</h2>
+    <ul class="muted" style="line-height:1.7;margin:0;padding-left:18px">
+      <li>Níveis: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC (rede estadual, que também tem o radar meteorológico)</a> · <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios" target="_blank">Defesa Civil de Itajaí (telemetria DC01–DC11, Brusque/DCSC, Blumenau/AlertaBlu, Rio do Sul/DCSC)</a> · <a href="https://defesacivil.brusque.sc.gov.br/" target="_blank">Defesa Civil de Brusque</a></li>
+      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Traçado dos rios: © OpenStreetMap</li>
+      <li><b>Histórico</b>: o coletor guarda até 60 dias de cada sensor em <code>dados/historico/</code>. Com algumas cheias registradas dá para calibrar o modelo (CN, ganho, atraso) com dados reais.</li>
+      <li><b>Autoridade</b>: a Defesa Civil é a fonte oficial de alertas. Este portal é complementar. Emergência: <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+/* ============================ CONFIGURAÇÃO ============================ */
+const DEFAULT_CHAIN=[
+  {id:'VR',nome:'Vidal Ramos',sensor:'DCSC-00024',lat:-27.3855,lon:-49.3581,base:2.5,att:3,alr:4,emg:5,cn:68,tp:6,k:2.0,up:null,alpha:0,lag:0,rain:['CAB','VR']},
+  {id:'BT',nome:'Botuverá',sensor:'DCSC-00018',lat:-27.1862,lon:-49.1206,base:3.0,att:4,alr:5.5,emg:7,cn:70,tp:8,k:2.0,up:'VR',alpha:0.8,lag:6,rain:['BT']},
+  {id:'BQ',nome:'Brusque',sensor:'DCSC-00019',lat:-27.098,lon:-48.917,base:1.5,att:3.5,alr:5,emg:6,cn:72,tp:10,k:2.3,up:'BT',alpha:0.9,lag:4,rain:['GB','BQ']},
+  {id:'LM',nome:'Itajaí · Limoeiro',sensor:'DC10',lat:-27.0335,lon:-48.8614,base:3.5,att:8,alr:9,emg:10,cn:72,tp:10,k:1.4,up:'BQ',alpha:1.0,lag:3,rain:['BQ','IT']},
+  {id:'IC',nome:'Itajaí · Canal Retificado',sensor:'DC03',lat:-26.9118,lon:-48.7192,base:0.4,att:1.48,alr:1.85,emg:2.5,cn:75,tp:12,k:0.45,up:'LM',alpha:1.0,lag:5,rain:['IT'],tide:0.8,tideLag:1,tideAuto:1,acu:0.5},
+];
+const ACU_IDS=['DCSC-00013','PADKND','DCSC-00005','DCSC-00030','DC11','DC02','DC01'];   // montante → foz
+const ACU_PROP={PADKND:['DCSC-00013',10,0.5],'DCSC-00005':['PADKND',4,0.7],'DCSC-00030':['DCSC-00005',4,0.6],DC11:['DCSC-00030',4,0.4],DC02:['DCSC-00030',6,0.3],DC01:['DCSC-00030',7,0.1]}; // [origem, atraso h, fator]
+const TIDAL=new Set(['DC01','DC02','DC03','DC04','DC06','DC09','DC11','DCSC-00005','DCSC-00030']);
+const MIRIM_EXTRA=['DC04','DC05','DC06'];
+const RAIN_PTS=[
+  {id:'CAB',nome:'Cabeceiras (alto Itajaí-Mirim)',lat:-27.45,lon:-49.47,cem:/VIDAL RAMOS|PRESIDENTE NEREU/},
+  {id:'VR',nome:'Vidal Ramos',lat:-27.39,lon:-49.36,cem:/VIDAL RAMOS/},
+  {id:'BT',nome:'Botuverá',lat:-27.20,lon:-49.08,cem:/BOTUVER/},
+  {id:'GB',nome:'Guabiruba',lat:-27.09,lon:-48.98,cem:/GUABIRUBA/},
+  {id:'BQ',nome:'Brusque',lat:-27.10,lon:-48.92,cem:/BRUSQUE/},
+  {id:'IT',nome:'Itajaí / baixo curso',lat:-26.95,lon:-48.75,cem:/ITAJA/},
+];
+const TIDE_PT={lat:-26.91,lon:-48.60};
+const FRESH_MS=3*3600e3;
+
+/* ============================ ESTADO ============================ */
+const CFG_KEY='im_cfg3';
+let CH=loadCfg();
+const ENDPOINT='';
+let LIVE=null, rain=null, tide=null, model=null, TIDEFIT=null, ACU={}, TA=null;
+let map, riverLayer, stLayer, rainLayer, charts={};
+
+function loadCfg(){ const s=JSON.parse(localStorage.getItem(CFG_KEY)||'null'); const d=structuredClone(DEFAULT_CHAIN); if(!s) return d; return d.map(x=>({...x,...(s.find(y=>y.id===x.id)||{})})); }
+
+/* ============================ UTIL ============================ */
+const fmt=(v,d=2)=>v==null||isNaN(v)?'—':(+v).toFixed(d).replace('.',',');
+const hh=d=>d.toLocaleString('pt-BR',{weekday:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+const hm=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const sum=a=>a.reduce((x,y)=>x+(y||0),0);
+const ST_LABEL={ok:'Normal',warn:'Atenção',alert:'Alerta',crit:'Emergência',na:'Sem dado'};
+const ST_COLOR={ok:'#22c55e',warn:'#eab308',alert:'#f97316',crit:'#ef4444',na:'#64748b'};
+function statusC(c,v){ if(v==null||isNaN(v)||!c||(c.att==null&&c.alr==null&&c.emg==null))return 'na'; if(c.emg!=null&&v>=c.emg)return 'crit'; if(c.alr!=null&&v>=c.alr)return 'alert'; if(c.att!=null&&v>=c.att)return 'warn'; return 'ok'; }
+const byId=id=>CH.find(s=>s.id===id);
+const sensor=id=>LIVE?.byId?.[id]||null;
+const fresh=e=>e&&Date.now()-Date.parse(e.hora)<FRESH_MS;
+function cotas(s){ const e=s.sensor&&sensor(s.sensor); const c=e?.cotas; return c&&c.atencao!=null?{att:c.atencao,alr:c.alerta,emg:c.emergencia,oficial:!e.cotasEstimadas}:{att:s.att,alr:s.alr,emg:s.emg,oficial:false}; }
+const cotasSensor=e=>({att:e.cotas?.atencao,alr:e.cotas?.alerta,emg:e.cotas?.emergencia});
+function idxOf(t){ return Math.round((t-rain.times[0].getTime())/3600e3); }
+function obsHourly(serie){ const n=rain.times.length, s=new Array(n).fill(0), c=new Array(n).fill(0);
+  for(const [t,v] of serie||[]){ const k=idxOf(Date.parse(t)); if(k>=0&&k<n&&v!=null){ s[k]+=v; c[k]++; } }
+  return s.map((x,i)=>c[i]?x/c[i]:null); }
+
+/* ============================ DADOS ============================ */
+async function loadLive(){
+  const url=ENDPOINT||'dados/atual.json';
+  try{ const r=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
+    const j=await r.json(); LIVE={...j, byId:Object.fromEntries((j.estacoes||[]).map(e=>[e.id,e]))};
+  }catch(e){ LIVE=null; console.warn('dados ao vivo indisponíveis',e); }
+}
+async function loadRain(){
+  const lat=RAIN_PTS.map(p=>p.lat).join(','), lon=RAIN_PTS.map(p=>p.lon).join(',');
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,precipitation_probability&past_days=3&forecast_days=4&timezone=America%2FSao_Paulo`);
+  if(!r.ok) throw new Error('Open-Meteo '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
+  const times=j[0].hourly.time.map(t=>new Date(t)); const byPt={},prob={},modelPt={};
+  RAIN_PTS.forEach((p,i)=>{ modelPt[p.id]=j[i].hourly.precipitation.map(v=>v||0); byPt[p.id]=modelPt[p.id].slice(); prob[p.id]=j[i].hourly.precipitation_probability; });
+  const now=Date.now(); let i0=0; times.forEach((t,i)=>{ if(t.getTime()<=now) i0=i; });
+  rain={times,byPt,modelPt,prob,i0,obsN:{}};
+}
+async function loadTide(){
+  const r=await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${TIDE_PT.lat}&longitude=${TIDE_PT.lon}&hourly=sea_level_height_msl&past_days=3&forecast_days=4&timezone=America%2FSao_Paulo`);
+  if(!r.ok) throw new Error('Marine '+r.status); const j=await r.json();
+  tide={times:j.hourly.time.map(t=>new Date(t)),h:j.hourly.sea_level_height_msl};
+}
+
+/* ---- chuva medida (CEMADEN) substitui o modelo nas últimas 72 h ---- */
+function gaugeHourly(g){
+  if(g.h72==null||!g.hora||Date.now()-Date.parse(g.hora)>FRESH_MS) return null;
+  const B=[[1,g.h1],[3,g.h3],[6,g.h6],[12,g.h12],[24,g.h24],[48,g.h48],[72,g.h72]];
+  const out=new Array(72).fill(0); let pH=0,pV=0;
+  for(const [h,v] of B){ if(v==null) continue; const val=Math.max(pV,v), rate=(val-pV)/(h-pH); for(let k=pH;k<h;k++) out[71-k]=rate; pH=h; pV=val; }
+  return out;
+}
+function applyObsRain(){
+  if(!LIVE?.chuva) return;
+  for(const p of RAIN_PTS){
+    const gs=LIVE.chuva.filter(g=>p.cem.test(g.cidade)).map(gaugeHourly).filter(Boolean);
+    rain.obsN[p.id]=gs.length; if(!gs.length) continue;
+    for(let k=0;k<72;k++){ const i=rain.i0-71+k; if(i>=0) rain.byPt[p.id][i]=avg(gs.map(g=>g[k])); }
+  }
+}
+
+/* ---- maré alinhada ao eixo horário ---- */
+function tideAligned(){ const n=rain.times.length, a=new Array(n).fill(null); if(!tide) return a;
+  tide.times.forEach((t,j)=>{ const k=idxOf(t.getTime()); if(k>=0&&k<n) a[k]=tide.h[j]; }); return a; }
+function fitTide(id){
+  const e=sensor(id); if(!e||!tide) return null; const oh=obsHourly(e.serie); let best=null;
+  for(let L=0;L<=4;L++){ const xs=[],ys=[];
+    for(let i=0;i<=rain.i0;i++){ if(oh[i]==null||i-L<0||TA[i-L]==null) continue; xs.push(TA[i-L]); ys.push(oh[i]); }
+    if(xs.length<12) continue; const mx=avg(xs),my=avg(ys); let sxy=0,sxx=0,syy=0;
+    xs.forEach((x,i)=>{ sxy+=(x-mx)*(ys[i]-my); sxx+=(x-mx)**2; syy+=(ys[i]-my)**2; });
+    if(!sxx||!syy) continue; const b=sxy/sxx, r2=sxy*sxy/(sxx*syy);
+    if(!best||r2>best.r2) best={a:my-b*mx,b,lag:L,r2,n:xs.length}; }
+  return best;
+}
+
+/* ---- Itajaí-Açu: medido + projeção (tendência amortecida / maré / propagação) ---- */
+// Para cada sensor do Açu: "base" = nível sem a oscilação da maré.
+//  - maré detectada pelos dados (regressão com a maré prevista, R² > 0,4): base = medido − β·maré
+//  - oscila mas sem ajuste bom: base = média móvel de 13 h (um ciclo de maré)
+// Futuro: só a estação mais a montante usa tendência própria (amortecida e limitada a ±1 m);
+// as demais recebem a variação da estação de montante com atraso e atenuação (sem contar em dobro).
+function buildAcu(){
+  ACU={}; const n=rain.times.length, i0=rain.i0;
+  for(const id of ACU_IDS){
+    const e=sensor(id); if(!e) continue; const oh=obsHourly(e.serie);
+    let last=i0; while(last>0&&oh[last]==null) last--; if(oh[last]==null) continue;
+    const fit=TIDAL.has(id)?fitTide(id):null, tidal=fit&&fit.r2>0.4;  // só sensores do baixo curso (evita correlação espúria rio acima)
+    const rec=oh.slice(Math.max(0,last-24),last+1).filter(v=>v!=null), amp=rec.length?Math.max(...rec)-Math.min(...rec):0;
+    const base=new Array(n).fill(null);
+    for(let i=0;i<=last;i++){
+      if(tidal){ if(oh[i]!=null&&TA[i-fit.lag]!=null) base[i]=oh[i]-fit.b*TA[i-fit.lag]; }
+      else if(TIDAL.has(id)&&amp>0.25){ const w=oh.slice(Math.max(0,i-12),i+1).filter(v=>v!=null); if(w.length) base[i]=avg(w); }
+      else base[i]=oh[i];
+    }
+    for(let i=1;i<=last;i++) if(base[i]==null) base[i]=base[i-1];
+    const b0=base[last]??oh[last], pr=ACU_PROP[id], src=pr&&ACU[pr[0]];
+    for(let i=last+1;i<n;i++){
+      if(src){ const [_,lag,f]=pr, a=src.base[i-lag], r=src.base[last-lag]; base[i]=b0+(a!=null&&r!=null?f*(a-r):0); }
+      else{ const ref=base[last-3], slope=ref!=null?(b0-ref)/3:0, tau=6; base[i]=b0+Math.max(-1,Math.min(1,slope*tau*(1-Math.exp(-(i-last)/tau)))); }
+    }
+    const full=oh.slice(); for(let i=last+1;i<n;i++) full[i]=base[i]+(tidal?fit.b*(TA[i-fit.lag]??0):0);
+    ACU[id]={e,full,mean:base,base,last,fit:tidal?fit:null};
+  }
+}
+function acuBackwater(){ const n=rain.times.length, a=new Array(n).fill(0), d=ACU.DC02; if(!d) return a;
+  const ref=d.mean[rain.i0]; for(let i=rain.i0+1;i<n;i++) a[i]=(d.mean[i]??ref)-ref; return a; }
+
+/* ============================ MODELO ============================ */
+function extraRain(n){ const mm=+extraMM.value,h=+extraH.value,a=new Array(n).fill(0); if(!mm) return a;
+  for(let i=rain.i0+1;i<=Math.min(n-1,rain.i0+h);i++) a[i]=mm/h; return a; }
+function basinRain(s){ const n=rain.times.length,out=new Array(n).fill(0),ex=extraRain(n);
+  s.rain.forEach(pid=>rain.byPt[pid].forEach((v,i)=>out[i]+=v/s.rain.length)); return out.map((v,i)=>v+ex[i]); }
+function triUH(tp){ const tb=Math.max(2,Math.round(2.67*tp)),u=[]; for(let t=0;t<=tb;t++) u.push(t<=tp?t/tp:Math.max(0,(tb-t)/(tb-tp))); const s=sum(u); return u.map(x=>x/s); }
+function obsNow(s){
+  if(s.sensor){ const e=sensor(s.sensor); return fresh(e)?{nivel:e.nivel,hora:e.hora,src:'sensor'}:null; }
+  return null;
+}
+function runModel(){
+  const n=rain.times.length,i0=rain.i0; model={}; const Q={};
+  TA=tideAligned(); TIDEFIT=fitTide('DC03'); buildAcu(); const bw=acuBackwater();
+  for(const s of CH){
+    const P=basinRain(s),S=25400/s.cn-254,Ia=0.2*S; let cum=0,prev=0; const inc=[];
+    for(let i=0;i<n;i++){ cum+=P[i]; const q=cum>Ia?((cum-Ia)**2)/(cum+0.8*S):0; inc.push(q-prev); prev=q; }
+    const uh=triUH(s.tp), q=new Array(n).fill(0);
+    for(let i=0;i<n;i++){ if(!inc[i])continue; for(let j=0;j<uh.length&&i+j<n;j++) q[i+j]+=inc[i]*uh[j]; }
+    if(s.up&&Q[s.up]){ const u=Q[s.up]; for(let i=0;i<n;i++) q[i]+=s.alpha*u[Math.max(0,i-s.lag)]; }
+    Q[s.id]=q;
+    let lvl=q.map(v=>s.base+s.k*Math.pow(Math.max(0,v),0.6));
+    if(s.tide!=null){ const tf=(s.tideAuto&&TIDEFIT&&TIDEFIT.r2>0.4)?TIDEFIT:{b:s.tide,lag:s.tideLag}; s._tf=tf;
+      lvl=lvl.map((v,i)=>v+tf.b*(TA[Math.max(0,i-tf.lag)]??0)); }
+    if(s.acu) lvl=lvl.map((v,i)=>v+s.acu*bw[i]);
+    const o=obsNow(s); if(o){ const off=o.nivel-lvl[i0]; lvl=lvl.map(v=>v+off); }
+    model[s.id]=lvl;
+  }
+  model._bw=bw;
+}
+function stats(s){
+  const L=model[s.id],i0=rain.i0,n=L.length,c=cotas(s); let pk=i0; for(let i=i0;i<n;i++) if(L[i]>L[pk]) pk=i;
+  const first=th=>{ if(th==null) return null; if(L[i0]>=th) return 0; for(let i=i0;i<n;i++) if(L[i]>=th) return i-i0; return null; };
+  let max24=-1e9; for(let i=i0;i<=Math.min(n-1,i0+24);i++) max24=Math.max(max24,L[i]);
+  return {now:L[i0],peak:L[pk],peakH:pk-i0,peakT:rain.times[pk],tAtt:first(c.att),tAlr:first(c.alr),tEmg:first(c.emg),max24,rate6:(L[Math.min(n-1,i0+6)]-L[i0])/6,c};
+}
+
+/* ============================ MAPA ============================ */
+function initMap(){
+  map=L.map('map').setView([-27.05,-49.0],10);
+  const base={
+    'Cartográfico (escuro)':L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:16}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16})]),
+    'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19}),
+    'Relevo':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{attribution:'© OpenTopoMap',maxZoom:17}),
+    'OpenStreetMap':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}),
+  };
+  base['Cartográfico (escuro)'].addTo(map);
+  riverLayer=L.layerGroup().addTo(map); stLayer=L.layerGroup().addTo(map); rainLayer=L.layerGroup().addTo(map);
+  L.control.layers(base,{'Rios (status)':riverLayer,'Estações':stLayer,'Chuva':rainLayer}).addTo(map);
+  const all=[...(window.RIVER_GEOM||[]).flatMap(w=>w.p)]; if(all.length) map.fitBounds(L.latLngBounds(all),{padding:[20,20]});
+}
+// nós usados para colorir o rio: {lat,lon,val,c,nome}
+function mapNodes(mode){
+  const f24=mode==='f24', mir=[], can=[], acu=[];
+  for(const s of CH){ const f=stats(s); mir.push({lat:s.lat,lon:s.lon,v:f24?f.max24:f.now,c:f.c,nome:s.nome,base:s.base}); if(s.id==='IC') can.push(mir.at(-1)); }
+  const ic=stats(byId('IC')), dIC=ic.max24-ic.now;
+  for(const id of MIRIM_EXTRA){ const e=sensor(id); if(!e||e.lat==null) continue; const nd={lat:e.lat,lon:e.lon,v:e.nivel+(f24?Math.max(0,dIC):0),c:cotasSensor(e),nome:e.nome,base:e.nivel}; mir.push(nd); if(id==='DC04') can.push(nd); }
+  for(const id of ACU_IDS){ const a=ACU[id]; if(!a||a.e.lat==null) continue; let v=a.e.nivel;
+    if(f24){ for(let i=rain.i0;i<=rain.i0+24;i++) if(a.full[i]!=null) v=Math.max(v,a.full[i]); }
+    if(a.e.cotas?.atencao!=null) acu.push({lat:a.e.lat,lon:a.e.lon,v,c:cotasSensor(a.e),nome:a.e.nome,base:a.e.nivel}); }
+  return {mir,can,acu};
+}
+function nearest(nodes,lat,lon){ let b=null,bd=1e9; for(const s of nodes){ const d=(s.lat-lat)**2+((s.lon-lon)*0.89)**2; if(d<bd){bd=d;b=s;} } return b; }
+function drawRiver(geom,nodes,thin){
+  if(!nodes.length) return;
+  for(const line of geom){
+    let seg=[line[0]],cur=nearest(nodes,...line[0]);
+    const flush=s=>{ if(seg.length<2) return; const st=statusC(s.c,s.v), span=(s.c.emg??s.v+1)-(s.base??0);
+      const rel=Math.max(0.05,Math.min(1,s.c.att!=null?(s.v-(s.c.att-span*0.5))/(s.c.emg-(s.c.att-span*0.5)):0.2));
+      const w=(thin?3:4)+rel*5;
+      L.polyline(seg,{color:'#0b1220',weight:w+4,opacity:.8,interactive:false}).addTo(riverLayer);
+      const pl=L.polyline(seg,{color:ST_COLOR[st],weight:w,opacity:.95,className:'flow'}).addTo(riverLayer);
+      setTimeout(()=>{ const el=pl.getElement(); if(el) el.style.animationDuration=(3.6-3.0*rel).toFixed(2)+'s'; },0);
+      pl.bindTooltip(`${s.nome}: ${fmt(s.v)} m · ${ST_LABEL[st]}`,{sticky:true}); };
+    for(let i=1;i<line.length;i++){ const s=nearest(nodes,...line[i]); seg.push(line[i]); if(s!==cur){ flush(cur); seg=[line[i]]; cur=s; } }
+    flush(cur);
+  }
+}
+function paintMap(){
+  if(!map||!model) return;
+  const mode=document.querySelector('input[name=mmode]:checked').value;
+  riverLayer.clearLayers(); stLayer.clearLayers(); rainLayer.clearLayers();
+  const N=mapNodes(mode);
+  drawRiver((window.RIVER_ACU||[]).map(w=>w.p),N.acu,true);
+  const mir=(window.RIVER_GEOM||[]).filter(w=>!w.c).map(w=>w.p), can=(window.RIVER_GEOM||[]).filter(w=>w.c).map(w=>w.p);
+  drawRiver(mir,N.mir); drawRiver(can,N.can);
+  // estações da cadeia
+  for(const s of CH){ const f=stats(s), v=mode==='now'?f.now:f.max24, st=statusC(f.c,v), o=obsNow(s), live=o?.src==='sensor';
+    L.circleMarker([s.lat,s.lon],{radius:9,color:'#fff',weight:2,fillColor:ST_COLOR[st],fillOpacity:live?1:0.25,dashArray:live?null:'3 3'}).addTo(stLayer)
+      .bindPopup(`<b>${s.nome}</b><br>${live?`Sensor <b>${s.sensor}</b>: <b>${fmt(o.nivel)} m</b> às ${hm(o.hora)}`:'<i>Sensor sem leitura recente: nível estimado pelo modelo</i>'}<br>Pico previsto: <b>${fmt(f.peak)} m</b> em ${f.peakH} h<br>Tendência 6 h: ${f.rate6>=0?'+':''}${fmt(f.rate6*100,0)} cm/h<br>Cotas ${f.c.oficial?'oficiais':'estimadas (confirmar com a Defesa Civil)'}: ${fmt(f.c.att,2)} / ${fmt(f.c.alr,2)} / ${fmt(f.c.emg,2)} m`)
+      .bindTooltip(s.nome,{permanent:true,direction:'right',offset:[10,0],className:'lbl'}); }
+  // demais sensores ao vivo
+  for(const e of LIVE?.estacoes||[]){ if(CH.some(s=>s.sensor===e.id)||e.lat==null) continue;
+    const st=statusC(cotasSensor(e),e.nivel), isAcu=ACU_IDS.includes(e.id);
+    L.circleMarker([e.lat,e.lon],{radius:isAcu?7:5,color:'#fff',weight:1.5,fillColor:ST_COLOR[st],fillOpacity:1}).addTo(stLayer)
+      .bindPopup(`<b>${e.id} · ${e.nome}</b><br>${e.rio}<br>Nível: <b>${fmt(e.nivel)} m</b> às ${hm(e.hora)} (${e.tendencia||'—'})<br>Cotas oficiais: ${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)} m<br><span class="muted">${e.fonte}</span>${TIDAL.has(e.id)?'<br><i>Sensor com influência de maré</i>':''}`)
+      .bindTooltip(isAcu?e.nome.replace(/^Rio Itaja.-A.u.? ?[-–] ?/,'Açu · '):e.id,{permanent:isAcu,direction:'right',offset:[8,0],className:'lbl'}); }
+  // chuva
+  for(const p of RAIN_PTS){ const a=rain.byPt[p.id],i0=rain.i0, f24=sum(a.slice(i0+1,i0+25)), f72=sum(a.slice(i0+1,i0+73)), p72=sum(a.slice(Math.max(0,i0-71),i0+1));
+    const c=f24>80?'#ef4444':f24>50?'#f97316':f24>25?'#eab308':'#38bdf8';
+    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div style="width:13px;height:13px;background:${c};transform:rotate(45deg);border:2px solid #fff;border-radius:2px"></div>`,iconSize:[13,13]})})
+      .addTo(rainLayer).bindPopup(`<b>${p.nome}</b><br>Últimas 72 h: <b>${fmt(p72,1)} mm</b> ${rain.obsN[p.id]?`(medida: ${rain.obsN[p.id]} pluviômetro(s))`:'(modelo)'}<br>Próximas 24 h: <b>${fmt(f24,0)} mm</b><br>Próximas 72 h: ${fmt(f72,0)} mm`); }
+}
+
+/* ============================ UI ============================ */
+function renderHeader(){
+  const n=LIVE?.estacoes?.length||0, nf=(LIVE?.estacoes||[]).filter(fresh).length, g=LIVE?.gerado?Date.now()-Date.parse(LIVE.gerado):null;
+  liveDot.style.background=!LIVE?'#ef4444':g>30*60e3?'#eab308':'#22c55e';
+  liveTxt.textContent=!LIVE?'coletor offline':`${nf}/${n} ao vivo · coleta ${hm(LIVE.gerado)}`;
+  bannerOff.style.display=LIVE?'none':'block';
+  if(LIVE){ const nc=(LIVE.chuva||[]).filter(g=>gaugeHourly(g)).length;
+    bannerOn.style.display='block';
+    bannerOn.innerHTML=`● <b>Dados ao vivo:</b> ${nf} sensores de nível (Defesa Civil de SC: Vidal Ramos, Botuverá, Brusque, Guabiruba, Gaspar, Ilhota, Rio do Sul; Defesa Civil de Itajaí: DC01–DC11; AlertaBlu: Blumenau) e ${nc} pluviômetros (CEMADEN e Defesa Civil de SC). `+
+      `Vidal Ramos e Botuverá ainda não têm cotas oficiais publicadas: as usadas aqui são estimativas. `+
+      (LIVE.falhas?.length?`<br>⚠ Falha na última coleta: ${LIVE.falhas.join('; ')}`:'')+
+      `<br><span style="opacity:.8">A previsão é experimental e não substitui os boletins da Defesa Civil (199).</span>`; }
+}
+function setKpi(v,sub,tag,val,txt,c){ v.textContent=fmt(val)+' m'; sub.textContent=txt; const st=statusC(c,val); tag.className='tag bg-'+st; tag.textContent=ST_LABEL[st]; }
+function renderKPIs(){
+  const ic=byId('IC'),f=stats(ic),o=obsNow(ic);
+  setKpi(kNow,kNowSub,kNowTag,f.now,o?`sensor DC03 · ${hm(o.hora)}${TIDAL.has('DC03')?' · varia com a maré':''}`:'estimado (sensor sem leitura recente)',f.c);
+  setKpi(kPeak,kPeakSub,kPeakTag,f.peak,f.peakH===0?'nível já está no máximo previsto':`em ${f.peakH} h · ${hh(f.peakT)}`,f.c);
+  const bq=byId('BQ'),fb=stats(bq),ob=obsNow(bq);
+  setKpi(kBq,kBqSub,kBqTag,fb.now,ob?`sensor ${bq.sensor} · ${hm(ob.hora)} · pico ${fmt(fb.peak)} m em ${fb.peakH} h`:'estimado',fb.c);
+  const i0=rain.i0,mir=RAIN_PTS; const past=avg(mir.map(p=>sum(rain.byPt[p.id].slice(Math.max(0,i0-71),i0+1)))), fut=avg(mir.map(p=>sum(rain.byPt[p.id].slice(i0+1,i0+73))))+ +extraMM.value;
+  kRain.textContent=`${fmt(past,0)} · ${fmt(fut,0)} mm`;
+  if(tide){ let k=0; tide.times.forEach((t,i)=>{ if(t<=Date.now()) k=i; }); const tr=tide.h[k+1]-tide.h[k]; kTide.textContent=(tide.h[k]>=0?'+':'')+fmt(tide.h[k])+' m';
+    let nk=k+1; while(nk<tide.h.length-1&&Math.sign(tide.h[nk+1]-tide.h[nk])===Math.sign(tr)) nk++;
+    kTideSub.textContent=`${tr>0?'▲ enchente':'▼ vazante'} · ${tr>0?'preamar':'baixa-mar'} ${fmt(tide.h[nk])} m às ${hm(tide.times[nk])}`; }
+}
+function renderETA(){
+  const ic=byId('IC'),f=stats(ic);
+  const line=(lbl,t,cls)=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span class="tag ${cls}">${lbl}</span><b>${t==null?'não atinge em 72 h':t===0?'já atingido':'em ~'+t+' h · '+hh(new Date(rain.times[rain.i0].getTime()+t*3600e3))}</b></div>`;
+  const bq=stats(byId('BQ')),lm=stats(byId('LM'));
+  eta.innerHTML=line(`Atenção ${fmt(f.c.att)} m`,f.tAtt,'bg-warn')+line(`Alerta ${fmt(f.c.alr)} m`,f.tAlr,'bg-alert')+line(`Emergência ${fmt(f.c.emg)} m`,f.tEmg,'bg-crit')+
+    `<p style="margin:10px 0 0">Pico previsto: <b>${fmt(f.peak)} m</b> em <b>${f.peakH} h</b> (${f.peak-f.now>=0?'+':''}${fmt(f.peak-f.now)} m).</p>`+
+    `<p class="muted small" style="margin:6px 0 0">Brusque: pico ${fmt(bq.peak)} m em ${bq.peakH} h → Limoeiro: ${fmt(lm.peak)} m em ${lm.peakH} h → canal (+${byId('IC').lag} h). Cotas ${f.c.oficial?'oficiais da Defesa Civil de Itajaí':'estimadas'}.</p>`;
+  const tf=ic._tf, bw=model._bw, bwMax=Math.max(...bw.slice(rain.i0,rain.i0+48));
+  const acu=ACU.DC02, blu=ACU.PADKND;
+  influ.innerHTML=
+    `<div style="padding:4px 0">🌊 <b>Maré</b>: β = ${fmt(tf.b)} m/m, atraso ${tf.lag} h ${TIDEFIT&&byId('IC').tideAuto&&TIDEFIT.r2>0.4?`<span class="muted">(calibrado com o DC03, R² = ${fmt(TIDEFIT.r2)})</span>`:'<span class="muted">(valor manual)</span>'}</div>`+
+    `<div style="padding:4px 0">↩️ <b>Itajaí-Açu</b>: ${acu?`centro ${fmt(acu.e.nivel)} m`:'sem leitura'}${blu?` · Blumenau ${fmt(blu.e.nivel)} m (${blu.e.tendencia||'—'})`:''}. Represamento previsto no canal: <b>${bwMax>=0?'+':''}${fmt(byId('IC').acu*bwMax)} m</b> em 48 h.</div>`+
+    `<div style="padding:4px 0">🌧️ <b>Chuva</b>: ${Object.values(rain.obsN).reduce((a,b)=>a+b,0)} pluviômetros (CEMADEN e DC-SC) usados nas últimas 72 h.</div>`;
+}
+function renderStations(){
+  let h='<tr><th>Estação</th><th>Nível agora</th><th>Fonte</th><th>Status</th><th>Tendência 6 h</th><th>Pico previsto</th><th>Cotas (Atenção / Alerta / Emergência)</th></tr>';
+  for(const s of CH){ const f=stats(s),st=statusC(f.c,f.now),sp=statusC(f.c,f.peak),o=obsNow(s);
+    const src=o?`<span class="st-ok">● ${s.sensor}</span>`:`<span class="st-warn">${s.sensor||'sem sensor'} sem leitura</span>`;
+    h+=`<tr><td><b>${s.nome}</b></td><td>${fmt(f.now)} m${o?'':' <span class="muted">(est.)</span>'}</td><td>${src}</td>
+      <td><span class="tag bg-${st}">${ST_LABEL[st]}</span></td>
+      <td class="${f.rate6>0.05?'st-alert':f.rate6>0?'st-warn':'st-ok'}">${f.rate6>=0?'▲ +':'▼ '}${fmt(f.rate6*100,0)} cm/h</td>
+      <td><span class="tag bg-${sp}">${fmt(f.peak)} m · ${f.peakH} h</span></td>
+      <td class="muted">${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} ${f.c.oficial?'· oficial':'· estimada'}</td></tr>`; }
+  tblSt.innerHTML=h;
+}
+function renderLive(){
+  if(!LIVE){ tblLive.innerHTML='<tr><td class="muted">Coletor offline.</td></tr>'; return; }
+  const order=e=>(/Mirim/.test(e.rio)?0:/A[çc]u/.test(e.rio)?1:2);
+  let h='<tr><th>Código</th><th>Estação</th><th>Rio</th><th>Nível</th><th>Status</th><th>Tendência</th><th>Leitura</th><th>Cotas oficiais</th><th>Fonte</th></tr>';
+  for(const e of [...LIVE.estacoes].sort((a,b)=>order(a)-order(b))){ const st=statusC(cotasSensor(e),e.nivel), age=Math.round((Date.now()-Date.parse(e.hora))/60e3);
+    h+=`<tr><td><b>${e.id}</b></td><td>${e.nome}${TIDAL.has(e.id)?' <span class="muted" title="oscila com a maré">🌊</span>':''}</td><td class="muted">${e.rio}</td><td><b>${fmt(e.nivel)} m</b></td>
+      <td><span class="tag bg-${st}">${st==='na'?'Sem cota':ST_LABEL[st]}${e.cotasEstimadas&&st!=='na'?'*':''}</span></td><td>${{subindo:'▲ subindo',descendo:'▼ descendo',estavel:'■ estável'}[e.tendencia]||'—'}</td>
+      <td class="${age>60?'st-warn':'muted'}">${hm(e.hora)} (${age} min)</td><td class="muted">${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)}</td><td class="muted small">${e.fonte}</td></tr>`; }
+  tblLive.innerHTML=h;
+}
+function renderRainTables(){
+  const i0=rain.i0; let h='<tr><th>Sub-bacia</th><th>Medida 72 h</th><th>Prevista 24 h</th><th>Prevista 72 h</th><th>Prob. 24 h</th></tr>';
+  for(const p of RAIN_PTS){ const a=rain.byPt[p.id],pr=rain.prob[p.id]||[], f24=sum(a.slice(i0+1,i0+25));
+    h+=`<tr><td>${p.nome}</td><td>${fmt(sum(a.slice(Math.max(0,i0-71),i0+1)),1)} mm ${rain.obsN[p.id]?'<span class="st-ok" title="pluviômetros CEMADEN">●</span>':'<span class="muted" title="modelo">○</span>'}</td>
+      <td class="${f24>50?'st-alert':f24>25?'st-warn':''}"><b>${fmt(f24,0)} mm</b></td><td>${fmt(sum(a.slice(i0+1,i0+73)),0)} mm</td><td>${Math.max(0,...pr.slice(i0+1,i0+25).filter(x=>x!=null))}%</td></tr>`; }
+  tblRain.innerHTML=h;
+  const gs=(LIVE?.chuva||[]).filter(g=>g.hora&&Date.now()-Date.parse(g.hora)<FRESH_MS).sort((a,b)=>(b.h24??-1)-(a.h24??-1));
+  tblCem.innerHTML='<tr><th>Município</th><th>Pluviômetro</th><th>Fonte</th><th>1 h</th><th>24 h</th><th>72 h</th><th>Leitura</th></tr>'+
+    (gs.length?gs.map(g=>`<tr><td>${g.cidade}</td><td>${g.nome}</td><td class="muted small">${g.fonte==='CEMADEN'?'CEMADEN':'DC-SC'}</td><td>${fmt(g.h1,1)}</td><td class="${(g.h24||0)>50?'st-alert':(g.h24||0)>25?'st-warn':''}"><b>${fmt(g.h24,1)}</b></td><td>${fmt(g.h72,1)}</td><td class="muted">${hm(g.hora)}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">Sem pluviômetros com leitura recente (coletor offline?).</td></tr>');
+}
+const nowLine={id:'nowLine',afterDraw(c){ const i=c.options.plugins.nowLine?.i; if(i==null)return; const x=c.scales.x.getPixelForValue(i),y=c.scales.y,g=c.ctx; g.save(); g.strokeStyle='#38bdf8'; g.setLineDash([4,4]); g.beginPath(); g.moveTo(x,y.top); g.lineTo(x,y.bottom); g.stroke(); g.restore(); }};
+Chart.register(nowLine); Chart.defaults.color='#8ea0bd'; Chart.defaults.borderColor='#24324d'; Chart.defaults.font.family='Inter,Segoe UI,system-ui';
+function mkChart(id,cfg){ charts[id]?.destroy(); charts[id]=new Chart(document.getElementById(id),cfg); }
+const lineOpts=(i,yl,extra={})=>({maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{nowLine:{i},legend:{labels:{boxWidth:12,font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.parsed.y)}${yl}`}}},scales:{x:{ticks:{maxTicksLimit:12}},y:{title:{display:true,text:yl.trim()}}},...extra});
+function renderCharts(){
+  const i0=rain.i0,a=Math.max(0,i0-72),b=Math.min(rain.times.length,i0+73);
+  const labels=rain.times.slice(a,b).map(t=>t.toLocaleString('pt-BR',{day:'2-digit',hour:'2-digit'})+'h');
+  const cols={VR:'#a78bfa',BT:'#38bdf8',BQ:'#34d399',LM:'#fbbf24',IC:'#f472b6'};
+  const ds=[];
+  for(const s of CH){ const col=cols[s.id];
+    ds.push({label:s.nome+(s.sensor?' (modelo)':' (estimado)'),data:model[s.id].slice(a,b),borderColor:col,borderWidth:1.5,borderDash:[5,4],pointRadius:0,tension:.25});
+    const e=s.sensor&&sensor(s.sensor); if(e) ds.push({label:s.nome+' (medido)',data:obsHourly(e.serie).slice(a,b),borderColor:col,backgroundColor:col,borderWidth:2.5,pointRadius:0,spanGaps:true,tension:.2}); }
+  const c=cotas(byId('IC'));
+  [['Atenção canal',c.att,'#eab308'],['Alerta canal',c.alr,'#f97316'],['Emergência canal',c.emg,'#ef4444']].forEach(([l,v,col])=>ds.push({label:l,data:labels.map(()=>v),borderColor:col,borderWidth:1,borderDash:[2,3],pointRadius:0}));
+  mkChart('chLevels',{type:'line',data:{labels,datasets:ds},options:lineOpts(i0-a,' m')});
+  // Açu
+  const ac=['#94a3b8','#38bdf8','#34d399','#fbbf24','#f472b6'], dsA=[];
+  ACU_IDS.forEach((id,k)=>{ const d=ACU[id]; if(!d) return; const nm=d.e.nome.replace(/^Rio Itaja.-A.u.? ?[-–] ?/,'');
+    const obs=d.full.map((v,i)=>i<=d.last?v:null), proj=d.full.map((v,i)=>i>=d.last?v:null);
+    dsA.push({label:nm,data:obs.slice(a,b),borderColor:ac[k],borderWidth:2,pointRadius:0,spanGaps:true});
+    dsA.push({label:nm+' (proj.)',data:proj.slice(a,b),borderColor:ac[k],borderWidth:1.5,borderDash:[5,4],pointRadius:0}); });
+  mkChart('chAcu',{type:'line',data:{labels,datasets:dsA},options:lineOpts(i0-a,' m',{plugins:{nowLine:{i:i0-a},legend:{labels:{boxWidth:12,font:{size:10},filter:it=>!it.text.includes('(proj.)')}}}})});
+  // maré
+  if(tide){ const dc01=sensor('DC01');
+    const dsT=[{label:'Nível do mar (modelo)',data:TA.slice(a,b),borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,.12)',fill:true,pointRadius:0,tension:.35,yAxisID:'y'}];
+    if(dc01) dsT.push({label:'Sensor DC01 · foz (medido)',data:obsHourly(dc01.serie).slice(a,b),borderColor:'#fb923c',pointRadius:0,spanGaps:true,yAxisID:'y1'});
+    mkChart('chTide',{type:'line',data:{labels,datasets:dsT},options:{...lineOpts(i0-a,' m'),scales:{x:{ticks:{maxTicksLimit:10}},y:{title:{display:true,text:'modelo (m)'}},y1:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'DC01 (m)'}}}}}); }
+  mkChart('chRain',{type:'bar',data:{labels,datasets:RAIN_PTS.map((p,k)=>({label:p.nome,data:rain.byPt[p.id].slice(a,b),backgroundColor:['#64748b','#a78bfa','#38bdf8','#22d3ee','#34d399','#f472b6'][k],stack:'r'}))},
+    options:{maintainAspectRatio:false,animation:false,plugins:{nowLine:{i:i0-a},legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{stacked:true,ticks:{maxTicksLimit:8}},y:{stacked:true,title:{display:true,text:'mm/h'}}}}});
+}
+function renderCfg(){
+  const F=[['base','Base'],['att','Atenção'],['alr','Alerta'],['emg','Emerg.'],['cn','CN'],['tp','tp (h)'],['k','Ganho'],['alpha','α'],['lag','Atraso (h)']];
+  let h='<tr><th>Estação</th><th>Sensor</th>'+F.map(f=>`<th>${f[1]}</th>`).join('')+'<th>Maré β</th><th>auto</th><th>γ Açu</th></tr>';
+  for(const s of CH){ h+=`<tr><td>${s.nome}</td><td class="muted">${s.sensor||'—'}</td>`+F.map(([k])=>`<td><input data-id="${s.id}" data-k="${k}" type="number" step="0.05" value="${s[k]}"></td>`).join('')+
+    (s.tide!=null?`<td><input data-id="${s.id}" data-k="tide" type="number" step="0.05" value="${s.tide}"></td><td><input data-id="${s.id}" data-k="tideAuto" type="checkbox" ${s.tideAuto?'checked':''} style="width:auto"></td><td><input data-id="${s.id}" data-k="acu" type="number" step="0.05" value="${s.acu}"></td>`:'<td></td><td></td><td></td>')+'</tr>'; }
+  tblCfg.innerHTML=h;
+}
+function saveCfg(){
+  document.querySelectorAll('#tblCfg input').forEach(i=>{ byId(i.dataset.id)[i.dataset.k]=i.type==='checkbox'?(i.checked?1:0):parseFloat(i.value); });
+  localStorage.setItem(CFG_KEY,JSON.stringify(CH.map(({_tf,...s})=>s))); refreshAll();
+}
+function resetCfg(){ localStorage.removeItem(CFG_KEY); CH=structuredClone(DEFAULT_CHAIN); renderCfg(); recompute(); }
+function onSim(){ extraMMv.textContent=extraMM.value+' mm'; extraHv.textContent=extraH.value+' h'; recompute(); }
+function recompute(){ if(!rain) return; runModel(); renderHeader(); renderKPIs(); renderETA(); renderStations(); renderLive(); renderRainTables(); renderCharts(); paintMap(); }
+async function refreshAll(){
+  lastUpd.textContent='carregando…';
+  const res=await Promise.allSettled([loadRain(),loadTide(),loadLive()]); res.forEach(r=>r.status==='rejected'&&console.error(r.reason));
+  if(!rain){ lastUpd.textContent='erro ao obter chuva'; return; }
+  applyObsRain(); recompute(); lastUpd.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+initMap(); renderCfg(); refreshAll(); setInterval(refreshAll,5*60e3);
+window.addEventListener('resize',()=>map.invalidateSize());
+</script>
+</body>
+</html>

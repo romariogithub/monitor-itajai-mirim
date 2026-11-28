@@ -1,0 +1,256 @@
+/**
+ * Coletor — Monitor Hidrológico da Bacia do Rio Itajaí-Mirim
+ * ------------------------------------------------------------
+ * A cada 10 minutos:
+ *   1. Lê os sensores de nível:
+ *      - Defesa Civil de Itajaí (DC01–DC11: Itajaí-Mirim, canal retificado, curso antigo, Itajaí-Açu; e Brusque, Blumenau, Rio do Sul)
+ *      - Defesa Civil de SC, rede estadual (Vidal Ramos, Botuverá, Guabiruba, Gaspar, Ilhota), com série de 5 em 5 min
+ *   2. Lê os pluviômetros da CEMADEN e da Defesa Civil de SC na bacia.
+ *   3. Guarda o histórico em dados/historico/<estacao>.json (até 60 dias).
+ *   4. Grava dados/atual.json, que o portal (index.html) lê automaticamente.
+ * E serve o portal em http://localhost:8000
+ *
+ * Uso:   node coletor.mjs              coleta a cada 10 min e serve o site em http://localhost:8000
+ *        node coletor.mjs --uma-vez    coleta uma vez e sai (usado pelo GitHub Actions)
+ * Requisitos: Node.js 18 ou mais novo. Nenhuma dependência.
+ *
+ * Variáveis de ambiente opcionais:
+ *   PORT=8000                porta do site
+ *   HOST=127.0.0.1           use 0.0.0.0 para abrir para a rede/internet (servidor)
+ */
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const DADOS = path.join(DIR, 'dados');
+const HIST = path.join(DADOS, 'historico');
+const PORT = +(process.env.PORT || 8000);
+const HOST = process.env.HOST || '127.0.0.1';
+const INTERVALO_MS = 10 * 60 * 1000;
+const UA = 'Mozilla/5.0 (monitor-itajai-mirim; coletor publico)';
+
+// ---------- Fontes ----------
+const PORTAL_ITJ = 'https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios?municipio_id=';
+const MUNICIPIOS = { 1: 'Itajaí', 2: 'Brusque', 3: 'Blumenau', 4: 'Rio do Sul' };
+// coordenadas para sensores que a fonte publica sem lat/lon
+const COORD_FALLBACK = {
+  'DCSC-00019': [-27.0980, -48.9170],   // Brusque (centro)
+  'PADKND': [-26.9190, -49.0660],       // Blumenau (centro)
+  'DCSC-00013': [-27.2140, -49.6430],   // Rio do Sul
+};
+const RIO_POR_CODIGO = { 'DCSC-00019': 'Rio Itajaí-Mirim', 'PADKND': 'Rio Itajaí-Açu', 'DCSC-00013': 'Rio Itajaí-Açu' };
+const NOME_POR_CODIGO = { 'DCSC-00019': 'Brusque (rede DCSC)', 'PADKND': 'Blumenau (AlertaBlu)', 'DCSC-00013': 'Rio do Sul (rede DCSC)' };
+
+// Rede estadual (Secretaria de Defesa Civil de SC) — API GraphQL do portal monitoramento.defesacivil.sc.gov.br
+const SDC_SITE = 'https://monitoramento.defesacivil.sc.gov.br';
+const SDC_GQL = SDC_SITE + '/graphql';
+const SDC_CONSULTAS = path.join(DIR, 'consultas-sdcsc.json');
+// sensores de nível da bacia que não vêm pelo portal de Itajaí (cotas: estimativas a confirmar com a Defesa Civil)
+const SDC_NIVEL = {
+  'DCSC-00024': { nome: 'Vidal Ramos (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Vidal Ramos', cotas: { atencao: 3.0, alerta: 3.5, emergencia: 4.5 }, cotasEstimadas: true },
+  'DCSC-00018': { nome: 'Botuverá 1 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: { atencao: 5.5, alerta: 7.0, emergencia: 8.0 }, cotasEstimadas: true },
+  'DCSC-00027': { nome: 'Botuverá 2 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: {}, cotasEstimadas: true },
+  'DCSC-00029': { nome: 'Guabiruba (SDC-SC)', rio: 'Rio Guabiruba', municipio: 'Guabiruba', cotas: {}, cotasEstimadas: true },
+  'DCSC-00005': { nome: 'Gaspar (SDC-SC)', rio: 'Rio Itajaí-Açu', municipio: 'Gaspar', cotas: {}, cotasEstimadas: true },
+  'DCSC-00030': { nome: 'Ilhota (SDC-SC)', rio: 'Rio Itajaí-Açu', municipio: 'Ilhota', cotas: {}, cotasEstimadas: true },
+};
+const BACIAS_SDC = /Itaja|Cambori/i;
+const CEMADEN_URL ='https://resources.cemaden.gov.br/graficos/interativo/getJson2.php?uf=SC';
+const CIDADES_BACIA = /VIDAL RAMOS|BOTUVER|GUABIRUBA|BRUSQUE|ITAJA|GASPAR|ILHOTA|PRESIDENTE NEREU|BLUMENAU|NAVEGANTES/;
+
+const decode = s => s.replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const log = (...a) => console.log(new Date().toLocaleString('pt-BR'), ...a);
+
+async function get(url, tipo = 'text') {
+  const ctl = AbortSignal.timeout(45000);
+  const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: ctl });
+  if (!r.ok) throw new Error(`${r.status} em ${url}`);
+  return tipo === 'json' ? r.json() : r.text();
+}
+
+async function coletarNiveis() {
+  const out = [];
+  for (const [mid, mun] of Object.entries(MUNICIPIOS)) {
+    const html = await get(PORTAL_ITJ + mid);
+    const m = html.match(/data-page="([^"]*)"/);
+    if (!m) throw new Error('formato do portal mudou (data-page ausente)');
+    const est = JSON.parse(decode(m[1])).props.estacoes || [];
+    for (const s of est) {
+      if (s.nivel_rio_m == null) continue;
+      const c = COORD_FALLBACK[s.codigo] || [s.latitude, s.longitude];
+      const nome = NOME_POR_CODIGO[s.codigo] || s.nome;
+      const rio = RIO_POR_CODIGO[s.codigo] || (/(A[çc][uú])/i.test(s.nome) ? 'Rio Itajaí-Açu' : /Mirim/i.test(s.nome) ? 'Rio Itajaí-Mirim' : (s.nome.split(' - ')[0]));
+      out.push({
+        id: s.codigo, nome, rio, municipio: mun, lat: c[0], lon: c[1],
+        fonte: s.fonte ? `${s.fonte} (via Defesa Civil de Itajaí)` : 'Defesa Civil de Itajaí',
+        nivel: s.nivel_rio_m, hora: s.medido_em,
+        cotas: { atencao: s.atencao_m, alerta: s.alerta_m, emergencia: s.emergencia_m },
+        tendencia: s.tendencia, situacao_oficial: s.situacao,
+        serie12h: (s.serie_12_h || []).map(p => [p.medido_em, p.nivel_rio_m]).filter(p => p[1] != null),
+      });
+    }
+  }
+  return out;
+}
+
+async function coletarChuva() {
+  const j = await get(CEMADEN_URL, 'json');
+  const num = v => (v === '-' || v == null || v === '' ? null : +v);
+  return j.filter(e => CIDADES_BACIA.test(e.cidade)).map(e => {
+    const [d, h] = (e.datahoraUltimovalor || '').split(' ');
+    const [dd, mm, yy] = (d || '').split('/');
+    const hora = dd ? new Date(`20${yy}-${mm}-${dd}T${h}:00Z`).toISOString() : null; // CEMADEN publica em UTC
+    return { id: 'CEM' + e.idestacao, cidade: e.cidade, nome: e.nomeestacao, hora,
+      h1: num(e.acc1hr), h3: num(e.acc3hr), h6: num(e.acc6hr), h12: num(e.acc12hr), h24: num(e.acc24hr),
+      h48: num(e.acc48hr), h72: num(e.acc72hr), h96: num(e.acc96hr), fonte: 'CEMADEN' };
+  });
+}
+
+// ---------- Defesa Civil de SC (GraphQL) ----------
+let consultas = null;
+async function carregarConsultas(forcar = false) {
+  if (!forcar && consultas) return consultas;
+  if (!forcar) { try { consultas = JSON.parse(await fs.readFile(SDC_CONSULTAS, 'utf8')); return consultas; } catch {} }
+  // a API só aceita o texto exato das consultas do site: extrai do código publicado
+  const html = await get(SDC_SITE + '/');
+  const fila = [...html.matchAll(/\/assets\/[\w-]+\.js/g)].map(m => SDC_SITE + m[0]);
+  const vistos = new Set(); const achado = {};
+  while (fila.length && !(achado.tags && achado.historic)) {
+    const u = fila.shift(); if (vistos.has(u)) continue; vistos.add(u);
+    const js = await get(u);
+    for (const [k, nome] of [['tags', 'query Tags_data'], ['historic', 'query Historic']]) {
+      const i = js.indexOf(nome); if (i >= 0) achado[k] = js.slice(js.lastIndexOf('`', i) + 1, js.indexOf('`', i));
+    }
+    for (const m of js.matchAll(/import\("\.\/([\w-]+\.js)"\)/g)) fila.push(SDC_SITE + '/assets/' + m[1]);
+  }
+  if (!achado.tags || !achado.historic) throw new Error('não encontrei as consultas no site da SDC-SC');
+  consultas = { _info: 'Consultas copiadas literalmente do site da SDC-SC (atualizado automaticamente).', ...achado };
+  await fs.writeFile(SDC_CONSULTAS, JSON.stringify(consultas, null, 1));
+  log('consultas SDC-SC atualizadas a partir do site');
+  return consultas;
+}
+async function gql(chave, variables) {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const q = (await carregarConsultas(tentativa > 0))[chave];
+    const r = await fetch(SDC_GQL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify({ query: q, variables }), signal: AbortSignal.timeout(60000) });
+    const j = await r.json();
+    if (j.errors?.some(e => e.extensions?.code === 'QUERY_NOT_ALLOWED') && tentativa === 0) continue;
+    if (!j.data) throw new Error(j.errors?.map(e => e.message).join('; ') || 'sem dados');
+    return j.data;
+  }
+}
+// horário local de SC (UTC−3, sem horário de verão) <-> ISO
+const sdcParaISO = ts => ts ? new Date(ts.replace(/Z$/, '') + '-03:00').toISOString() : null;
+const isoParaSdc = ms => new Date(ms - 3 * 3600e3).toISOString().replace('Z', '');
+const v = o => o?.value ?? null;
+const cidadeSdc = nome => nome.replace(/^SDC-SC\s*/i, '').replace(/\s*\((H|M)\)\s*$/i, '').replace(/\s+\d+$/, '').replace(/\s*-\s*.*$/, '').toUpperCase();
+
+async function coletarSdc() {
+  const d = await gql('tags', {});
+  const est = d.tags_data?.qualle_meteorologia || [];
+  const chuva = [], niveis = [];
+  for (const s of est) {
+    if (!BACIAS_SDC.test(s.position?.bacia || '')) continue;
+    const hora = sdcParaISO(s.timestamp);
+    const a = s.data?.chuva?.acumulado;
+    if (a && v(a.h072) != null) chuva.push({ id: s.codigo, cidade: cidadeSdc(s.name.general), nome: s.name.general, hora,
+      lat: s.position.latitude, lon: s.position.longitude,
+      h1: v(a.h001), h3: v(a.h003), h6: v(a.h006), h12: v(a.h012), h24: v(a.h024), h48: v(a.h048), h72: v(a.h072), h96: v(a.h096), fonte: 'Defesa Civil SC' });
+    const meta = SDC_NIVEL[s.codigo];
+    if (meta && v(s.data?.rio?.rio_nivel) != null) niveis.push({ codigo: s.codigo, meta, hora, nivel: v(s.data.rio.rio_nivel), tend: v(s.data.rio.rio_nivel_tendencia), lat: s.position.latitude, lon: s.position.longitude });
+  }
+  const out = [];
+  for (const n of niveis) {
+    // série recente (5 em 5 min): 96 h na primeira vez, depois só as últimas 6 h
+    let ultimo = null; try { const h = JSON.parse(await fs.readFile(path.join(HIST, n.codigo + '.json'), 'utf8')); ultimo = h.at(-1)?.[0]; } catch {}
+    const ini = ultimo ? Math.max(Date.parse(ultimo) - 3600e3, Date.now() - 6 * 3600e3) : Date.now() - 96 * 3600e3;
+    let serie = [];
+    try {
+      const h = await gql('historic', { stationCode: n.codigo, startDate: isoParaSdc(ini), endDate: isoParaSdc(Date.now()) });
+      serie = (h.historic?.items || []).filter(p => p.rio_nivel_arbitrario != null).map(p => [sdcParaISO(p.ts), p.rio_nivel_arbitrario]);
+    } catch (e) { log(`histórico ${n.codigo} falhou:`, e.message); }
+    const tend = n.tend > 0.005 ? 'subindo' : n.tend < -0.005 ? 'descendo' : 'estavel';
+    out.push({ id: n.codigo, nome: n.meta.nome, rio: n.meta.rio, municipio: n.meta.municipio, lat: n.lat, lon: n.lon,
+      fonte: 'Defesa Civil de SC (rede estadual)', nivel: n.nivel, hora: n.hora,
+      cotas: n.meta.cotas, cotasEstimadas: n.meta.cotasEstimadas, tendencia: tend, serie12h: serie });
+  }
+  return { niveis: out, chuva };
+}
+
+// ---------- Histórico ----------
+async function atualizarHistorico(est) {
+  await fs.mkdir(HIST, { recursive: true });
+  const f = path.join(HIST, est.id.replace(/[^\w-]/g, '_') + '.json');
+  let h = [];
+  try { h = JSON.parse(await fs.readFile(f, 'utf8')); } catch {}
+  const mapa = new Map(h.map(p => [p[0], p[1]]));
+  for (const p of est.serie12h) mapa.set(new Date(p[0]).toISOString(), p[1]);
+  mapa.set(new Date(est.hora).toISOString(), est.nivel);
+  const limite = Date.now() - 60 * 86400e3;
+  h = [...mapa.entries()].filter(p => Date.parse(p[0]) >= limite).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  await fs.writeFile(f, JSON.stringify(h));
+  return h;
+}
+
+// ---------- Ciclo ----------
+let ultimo = null;
+async function ciclo() {
+  const saida = { gerado: new Date().toISOString(), estacoes: [], chuva: [], falhas: [] };
+  const historicos = {};
+  let sdc = { niveis: [], chuva: [] };
+  try { sdc = await coletarSdc(); } catch (e) { saida.falhas.push('Defesa Civil SC: ' + e.message); }
+  try {
+    let est = [];
+    try { est = await coletarNiveis(); } catch (e) { saida.falhas.push('Defesa Civil Itajaí: ' + e.message); }
+    est = est.concat(sdc.niveis.filter(n => !est.some(e => e.id === n.id)));
+    for (const e of est) {
+      const h = await atualizarHistorico(e);
+      historicos[e.id] = h;
+      const corte = Date.now() - 96 * 3600e3;
+      const { serie12h, ...resto } = e;
+      // para o site basta uma leitura a cada 15 min (o histórico completo fica em dados/historico)
+      const porQuarto = new Map(); for (const p of h) if (Date.parse(p[0]) >= corte) porQuarto.set(Math.floor(Date.parse(p[0]) / 9e5), p);
+      saida.estacoes.push({ ...resto, serie: [...porQuarto.values()] });
+    }
+  } catch (e) { saida.falhas.push('níveis: ' + e.message); }
+  try { saida.chuva = await coletarChuva(); } catch (e) { saida.falhas.push('chuva CEMADEN: ' + e.message); }
+  saida.chuva = saida.chuva.concat(sdc.chuva);
+  await fs.mkdir(DADOS, { recursive: true });
+  if (!ultimo) { try { ultimo = JSON.parse(await fs.readFile(path.join(DADOS, 'atual.json'), 'utf8')); } catch {} }
+  // se uma fonte falhar, mantém os dados anteriores dela
+  if (!saida.estacoes.length && ultimo?.estacoes) saida.estacoes = ultimo.estacoes;
+  if (!saida.chuva.length && ultimo?.chuva) saida.chuva = ultimo.chuva;
+  await fs.writeFile(path.join(DADOS, 'atual.json'), JSON.stringify(saida));
+  ultimo = saida;
+  log(`coleta: ${saida.estacoes.length} sensores de nível, ${saida.chuva.length} pluviômetros` + (saida.falhas.length ? ` | falhas: ${saida.falhas.join('; ')}` : ''));
+}
+
+// ---------- Servidor do portal ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const UMA_VEZ = process.argv.includes('--uma-vez');
+if (UMA_VEZ) {
+  await ciclo();
+  const j = JSON.parse(await fs.readFile(path.join(DADOS, 'atual.json'), 'utf8'));
+  if (!j.estacoes.length) { log('nenhum sensor coletado'); process.exit(1); }
+  process.exit(0);
+}
+
+http.createServer(async (req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/') p = '/index.html';
+  const f = path.normalize(path.join(DIR, p));
+  if (!f.startsWith(DIR) || /coletor|alertas_estado|consultas|\.env/i.test(p) || !existsSync(f)) { res.writeHead(404); return res.end('404'); }
+  try {
+    const st = await fs.stat(f); if (!st.isFile()) { res.writeHead(404); return res.end('404'); }
+    const corpo = await fs.readFile(f), gz = /gzip/.test(req.headers['accept-encoding'] || '') && /.(html|js|json|css|svg)$/.test(f);
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', ...(gz ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {}) });
+    res.end(gz ? zlib.gzipSync(corpo) : corpo);
+  } catch { res.writeHead(500); res.end(); }
+}).listen(PORT, HOST, () => log(`Portal em http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`));
+
+await ciclo().catch(e => log('erro na coleta:', e));
+setInterval(() => ciclo().catch(e => log('erro na coleta:', e)), INTERVALO_MS);
