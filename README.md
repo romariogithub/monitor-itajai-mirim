@@ -23,15 +23,15 @@ O GitHub Actions (`.github/workflows/coletar.yml`) roda `node coletor.mjs --uma-
 
 As cheias encontradas no histórico ficam guardadas em `dados/propagacao.json`, que não expira. Esse arquivo registra quantas horas o pico leva de um ponto ao próximo, e a previsão usa esses tempos medidos.
 
-O coletor também roda o modelo de previsão (, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em . Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em , que não expira.
+O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em `dados/previsoes.json`. Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em `dados/acerto.json`, que não expira.
 
 ## Páginas e arquivos publicados
 
-- : o portal. Pode ser instalado como app (, ícones em ) e abre sem internet com os últimos dados salvos ().
-- : página leve com telefones, o que fazer em cada situação e o nível dos rios agora.
-- : níveis e situação de cada sensor (arquivo pequeno).
-- : tudo o que o portal usa.
-- : histórico de cada sensor em CSV e JSON (até 60 dias), além de ,  e .
+- `index.html`: o portal. Pode ser instalado como app (`manifest.webmanifest`, ícones em `icons/`) e abre sem internet com os últimos dados salvos (`sw.js`).
+- `emergencia.html`: página leve com telefones, o que fazer em cada situação e o nível dos rios agora.
+- `dados/resumo.json`: níveis e situação de cada sensor (arquivo pequeno).
+- `dados/atual.json`: tudo o que o portal usa.
+- `dados/abertos/`: histórico de cada sensor em CSV e JSON (até 60 dias), além de `estacoes.json`, `propagacao.json` e `acerto.json`.
 
 Primeira configuração no GitHub: **Settings → Pages → Source: GitHub Actions**.
 
