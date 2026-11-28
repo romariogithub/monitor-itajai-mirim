@@ -247,6 +247,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Chuva por sub-bacia</h2>
     <div class="chart-box" style="height:220px"><canvas id="chRain"></canvas></div>
     <div class="scroll" style="margin-top:8px"><table id="tblRain"></table></div>
+    <p class="muted small" id="rainSrc" style="margin:8px 0 0"></p>
   </div>
 
   <div class="card s12">
@@ -264,7 +265,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
   <div class="card s12">
     <h2>Como funciona a previsão</h2>
     <ol class="muted" style="line-height:1.7;margin:0;padding-left:18px">
-      <li><b>Chuva das últimas 72 h</b>: medida pelos pluviômetros da CEMADEN e da Defesa Civil de SC em cada sub-bacia. Onde não há pluviômetro ativo, usa o modelo meteorológico. <b>Chuva das próximas 96 h</b>: previsão do Open-Meteo.</li>
+      <li><b>Chuva das últimas 72 h</b>: medida pelos pluviômetros da CEMADEN e da Defesa Civil de SC em cada sub-bacia. Onde não há pluviômetro ativo, usa o modelo meteorológico. <b>Chuva das próximas 96 h</b>: média de três modelos meteorológicos (ECMWF europeu, GFS americano e ICON alemão), obtidos pelo Open-Meteo. O "cenário mais chuvoso" usa, a cada hora, o modelo que prevê mais chuva. Se o Open-Meteo falhar, o portal usa a previsão do MET Norway como reserva e, em último caso, a última previsão salva.</li>
       <li><b>Escoamento</b>: método SCS Curve Number, que considera o encharcamento do solo pela chuva acumulada. Cada sub-bacia gera um hidrograma unitário triangular, e a vazão é propagada rio abaixo com atraso: Vidal Ramos → Botuverá → Brusque → Limoeiro → canal. O atraso de cada trecho é <b>medido automaticamente</b> nas cheias que os sensores registram (veja "Tempo de deslocamento da cheia"). Antes de haver cheias medidas, vale a referência de 6 a 10 h entre Vidal Ramos e Brusque, que é a da Defesa Civil de Brusque.</li>
       <li><b>Nível</b>: a vazão vira nível por uma curva-chave não linear. O resultado é ancorado na leitura atual de cada sensor (Vidal Ramos, Botuverá, Brusque, Limoeiro, canal) para corrigir o erro de base. No gráfico, compare a linha medida com a tracejada: é assim que se calibra o modelo.</li>
       <li><b>Maré</b>: o sensor do canal retificado oscila cerca de 0,7 m com a maré. O portal ajusta automaticamente o peso e o atraso da maré comparando o sensor DC03 com a maré prevista nas últimas 72 h.</li>
@@ -277,7 +278,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Fontes e boas práticas</h2>
     <ul class="muted" style="line-height:1.7;margin:0;padding-left:18px">
       <li>Níveis: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC (rede estadual, que também tem o radar meteorológico)</a> · <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios" target="_blank">Defesa Civil de Itajaí (telemetria DC01–DC11, Brusque/DCSC, Blumenau/AlertaBlu, Rio do Sul/DCSC)</a> · <a href="https://defesacivil.brusque.sc.gov.br/" target="_blank">Defesa Civil de Brusque</a></li>
-      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Traçado dos rios: © OpenStreetMap</li>
+      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Traçado dos rios: © OpenStreetMap</li>
       <li><b>Histórico</b>: o coletor guarda até 60 dias de cada sensor em <code>dados/historico/</code>. Com algumas cheias registradas dá para calibrar o modelo (CN, ganho, atraso) com dados reais.</li>
       <li><b>Autoridade</b>: a Defesa Civil é a fonte oficial de alertas. Este portal é complementar. Emergência: <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</li>
     </ul>
@@ -349,19 +350,35 @@ async function loadLive(){
     const j=await r.json(); LIVE={...j, byId:Object.fromEntries((j.estacoes||[]).map(e=>[e.id,e]))};
   }catch(e){ LIVE=null; console.warn('dados ao vivo indisponíveis',e); }
 }
-async function loadRain(){
-  const lat=RAIN_PTS.map(p=>p.lat).join(','), lon=RAIN_PTS.map(p=>p.lon).join(',');
-  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,precipitation_probability&past_days=3&forecast_days=4&timezone=America%2FSao_Paulo`);
-  if(!r.ok) throw new Error('Open-Meteo '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
-  const times=j[0].hourly.time.map(t=>new Date(t)); const byPt={},prob={},modelPt={};
-  RAIN_PTS.forEach((p,i)=>{ modelPt[p.id]=j[i].hourly.precipitation.map(v=>v||0); byPt[p.id]=modelPt[p.id].slice(); prob[p.id]=j[i].hourly.precipitation_probability; });
+// Previsão de chuva, nesta ordem:
+//  1) a que o coletor salvou (média de ECMWF + GFS + ICON pelo Open-Meteo, ou MET Norway como reserva), se tiver menos de 6 h;
+//  2) consulta direta ao Open-Meteo (um modelo só), se o coletor estiver sem previsão.
+const gmt=t=>new Date(t.endsWith('Z')?t:t+'Z');
+function setRain(times,byPt,minPt,maxPt,prob,info){
   const now=Date.now(); let i0=0; times.forEach((t,i)=>{ if(t.getTime()<=now) i0=i; });
-  rain={times,byPt,modelPt,prob,i0,obsN:{}};
+  const modelPt={}; for(const k in byPt) modelPt[k]=byPt[k].slice();
+  rain={times,byPt,minPt,maxPt,modelPt,prob,i0,obsN:{},...info};
+}
+async function loadRain(){
+  const P=LIVE?.previsao;
+  if(P&&P.pontos&&Date.now()-Date.parse(P.gerado)<6*3600e3){
+    const t0=Date.parse(P.t0), times=[...Array(P.n)].map((_,k)=>new Date(t0+k*3600e3)), b={},lo={},hi={},pr={};
+    for(const p of RAIN_PTS){ const q=P.pontos[p.id]; if(!q) throw new Error('previsão sem o ponto '+p.id);
+      b[p.id]=q.media.map(v=>v||0); lo[p.id]=q.min.map(v=>v||0); hi[p.id]=q.max.map(v=>v||0); pr[p.id]=q.prob||[]; }
+    return setRain(times,b,lo,hi,pr,{fonte:P.fonte,modelos:P.modelos,gerado:P.gerado});
+  }
+  const lat=RAIN_PTS.map(p=>p.lat).join(','), lon=RAIN_PTS.map(p=>p.lon).join(',');
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,precipitation_probability&past_days=3&forecast_days=4&timezone=GMT`);
+  if(!r.ok) throw new Error('Open-Meteo '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
+  const times=j[0].hourly.time.map(gmt), b={},pr={};
+  RAIN_PTS.forEach((p,i)=>{ b[p.id]=j[i].hourly.precipitation.map(v=>v||0); pr[p.id]=j[i].hourly.precipitation_probability; });
+  const cp=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v.slice()]));
+  setRain(times,b,cp(b),cp(b),pr,{fonte:'Open-Meteo (consulta direta)',modelos:['melhor modelo disponível'],gerado:new Date().toISOString()});
 }
 async function loadTide(){
-  const r=await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${TIDE_PT.lat}&longitude=${TIDE_PT.lon}&hourly=sea_level_height_msl&past_days=3&forecast_days=4&timezone=America%2FSao_Paulo`);
+  const r=await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${TIDE_PT.lat}&longitude=${TIDE_PT.lon}&hourly=sea_level_height_msl&past_days=3&forecast_days=4&timezone=GMT`);
   if(!r.ok) throw new Error('Marine '+r.status); const j=await r.json();
-  tide={times:j.hourly.time.map(t=>new Date(t)),h:j.hourly.sea_level_height_msl};
+  tide={times:j.hourly.time.map(gmt),h:j.hourly.sea_level_height_msl};
 }
 
 /* ---- chuva medida (CEMADEN) substitui o modelo nas últimas 72 h ---- */
@@ -377,7 +394,7 @@ function applyObsRain(){
   for(const p of RAIN_PTS){
     const gs=LIVE.chuva.filter(g=>p.cem.test(g.cidade)).map(gaugeHourly).filter(Boolean);
     rain.obsN[p.id]=gs.length; if(!gs.length) continue;
-    for(let k=0;k<72;k++){ const i=rain.i0-71+k; if(i>=0) rain.byPt[p.id][i]=avg(gs.map(g=>g[k])); }
+    for(let k=0;k<72;k++){ const i=rain.i0-71+k; if(i>=0){ const v=avg(gs.map(g=>g[k])); rain.byPt[p.id][i]=rain.minPt[p.id][i]=rain.maxPt[p.id][i]=v; } }
   }
 }
 
@@ -651,6 +668,7 @@ function renderETA(){
   const bq=stats(byId('BQ')),lm=stats(byId('LM'));
   eta.innerHTML=line(`Atenção ${fmt(f.c.att)} m`,f.tAtt,'bg-warn')+line(`Alerta ${fmt(f.c.alr)} m`,f.tAlr,'bg-alert')+line(`Emergência ${fmt(f.c.emg)} m`,f.tEmg,'bg-crit')+
     `<p style="margin:10px 0 0">Pico previsto: <b>${fmt(f.peak)} m</b> em <b>${f.peakH} h</b> (${f.peak-f.now>=0?'+':''}${fmt(f.peak-f.now)} m).</p>`+
+    (WET?`<p class="small" style="margin:6px 0 0">🌧️ Se cair a chuva do modelo mais chuvoso: <b class="st-${statusC(f.c,WET.IC.peak)}">${fmt(WET.IC.peak)} m</b> em ${WET.IC.peakH} h <span class="muted">(Brusque ${fmt(WET.BQ.peak)} m)</span>.</p>`:'')+
     `<p class="muted small" style="margin:6px 0 0">Brusque: pico ${fmt(bq.peak)} m em ${bq.peakH} h → Limoeiro: ${fmt(lm.peak)} m em ${lm.peakH} h → canal (+${byId('IC')._lag} h). Cotas ${f.c.oficial?'oficiais da Defesa Civil de Itajaí':'estimadas'}.</p>`;
   const tf=ic._tf, bw=model._bw, bwMax=Math.max(...bw.slice(rain.i0,rain.i0+48));
   const acu=ACU.DC02, blu=ACU.PADKND;
@@ -794,11 +812,15 @@ function renderLive(){
   tblLive.innerHTML=h;
 }
 function renderRainTables(){
-  const i0=rain.i0; let h='<tr><th>Sub-bacia</th><th>Medida 72 h</th><th>Prevista 24 h</th><th>Prevista 72 h</th><th>Prob. 24 h</th></tr>';
-  for(const p of RAIN_PTS){ const a=rain.byPt[p.id],pr=rain.prob[p.id]||[], f24=sum(a.slice(i0+1,i0+25));
+  const i0=rain.i0, multi=rain.modelos?.length>1, F=(o,id,a,b)=>sum(o[id].slice(i0+a,i0+b));
+  let h=`<tr><th>Sub-bacia</th><th>Medida 72 h</th><th>Prevista 24 h</th><th>Prevista 72 h</th>${multi?'<th title="menor e maior entre os modelos">Faixa 72 h</th>':''}<th>Prob. 24 h</th></tr>`;
+  for(const p of RAIN_PTS){ const a=rain.byPt[p.id],pr=rain.prob[p.id]||[], f24=F(rain.byPt,p.id,1,25), ps=pr.slice(i0+1,i0+25).filter(x=>x!=null);
     h+=`<tr><td>${p.nome}</td><td>${fmt(sum(a.slice(Math.max(0,i0-71),i0+1)),1)} mm ${rain.obsN[p.id]?'<span class="st-ok" title="pluviômetros CEMADEN">●</span>':'<span class="muted" title="modelo">○</span>'}</td>
-      <td class="${f24>50?'st-alert':f24>25?'st-warn':''}"><b>${fmt(f24,0)} mm</b></td><td>${fmt(sum(a.slice(i0+1,i0+73)),0)} mm</td><td>${Math.max(0,...pr.slice(i0+1,i0+25).filter(x=>x!=null))}%</td></tr>`; }
+      <td class="${f24>50?'st-alert':f24>25?'st-warn':''}"><b>${fmt(f24,0)} mm</b></td><td>${fmt(F(rain.byPt,p.id,1,73),0)} mm</td>
+      ${multi?`<td class="muted">${fmt(F(rain.minPt,p.id,1,73),0)}–${fmt(F(rain.maxPt,p.id,1,73),0)} mm</td>`:''}<td>${ps.length?Math.max(...ps)+'%':'—'}</td></tr>`; }
   tblRain.innerHTML=h;
+  rainSrc.innerHTML=`Previsão: <b>${multi?`média dos modelos ${rain.modelos.join(', ')}`:rain.modelos?.[0]||'modelo'}</b> · ${rain.fonte} · atualizada às ${hm(rain.gerado)}`+
+    (/reserva|direta/.test(rain.fonte)?' <span class="st-warn">(fonte principal indisponível, usando reserva)</span>':'');
   const gs=(LIVE?.chuva||[]).filter(g=>g.hora&&Date.now()-Date.parse(g.hora)<FRESH_MS).sort((a,b)=>(b.h24??-1)-(a.h24??-1));
   tblCem.innerHTML='<tr><th>Município</th><th>Pluviômetro</th><th>Fonte</th><th>1 h</th><th>24 h</th><th>72 h</th><th>Leitura</th></tr>'+
     (gs.length?gs.map(g=>`<tr><td>${g.cidade}</td><td>${g.nome}</td><td class="muted small">${g.fonte==='CEMADEN'?'CEMADEN':'DC-SC'}</td><td>${fmt(g.h1,1)}</td><td class="${(g.h24||0)>50?'st-alert':(g.h24||0)>25?'st-warn':''}"><b>${fmt(g.h24,1)}</b></td><td>${fmt(g.h72,1)}</td><td class="muted">${hm(g.hora)}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">Sem pluviômetros com leitura recente (coletor offline?).</td></tr>');
@@ -833,10 +855,16 @@ function renderCharts(){
   mkChart('chRain',{type:'bar',data:{labels,datasets:RAIN_PTS.map((p,k)=>({label:p.nome,data:rain.byPt[p.id].slice(a,b),backgroundColor:['#64748b','#a78bfa','#38bdf8','#22d3ee','#34d399','#f472b6'][k],stack:'r'}))},
     options:{maintainAspectRatio:false,animation:false,plugins:{nowLine:{i:i0-a},legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{stacked:true,ticks:{maxTicksLimit:8}},y:{stacked:true,title:{display:true,text:'mm/h'}}}}});
 }
-function recompute(){ if(!rain) return; runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap(); }
+let WET=null;
+function recompute(){ if(!rain) return;
+  // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora
+  WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
+  runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap(); }
 async function refreshAll(){
   lastUpd.textContent='carregando…';
-  const res=await Promise.allSettled([loadRain(),loadTide(),loadLive()]); res.forEach(r=>r.status==='rejected'&&console.error(r.reason));
+  await loadLive();   // primeiro, porque a previsão salva pelo coletor vem junto
+  const res=await Promise.allSettled([loadRain().catch(async e=>{ console.warn('previsão salva inválida, consultando direto',e); if(LIVE) LIVE.previsao=null; return loadRain(); }),loadTide()]);
+  res.forEach(r=>r.status==='rejected'&&console.error(r.reason));
   if(!rain){ lastUpd.textContent='erro ao obter chuva'; return; }
   applyObsRain(); recompute(); lastUpd.textContent=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 }

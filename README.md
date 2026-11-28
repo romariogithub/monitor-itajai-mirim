@@ -11,7 +11,8 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Nível: Vidal Ramos, Botuverá, Guabiruba, Gaspar, Ilhota | Defesa Civil de SC (rede estadual) |
 | Nível: DC01–DC11 em Itajaí, Brusque, Blumenau, Rio do Sul (com cotas oficiais) | Defesa Civil de Itajaí |
 | Chuva medida | CEMADEN e Defesa Civil de SC |
-| Chuva prevista e maré modelada | Open-Meteo |
+| Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
+| Maré modelada | Open-Meteo Marine |
 | Traçado dos rios | © OpenStreetMap |
 
 ## Como funciona online

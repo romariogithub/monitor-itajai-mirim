@@ -196,6 +196,59 @@ async function atualizarHistorico(est) {
   return h;
 }
 
+// ---------- Previsão de chuva (vários modelos + reserva) ----------
+// Principal: Open-Meteo com 3 modelos (ECMWF, GFS, ICON) → média e faixa (mín–máx) por hora.
+// Reserva: MET Norway (instituto meteorológico da Noruega), se o Open-Meteo falhar.
+// Se as duas falharem, o ciclo mantém a última previsão salva.
+const PONTOS_CHUVA = [
+  ['CAB', -27.45, -49.47], ['VR', -27.39, -49.36], ['BT', -27.20, -49.08],
+  ['GB', -27.09, -48.98], ['BQ', -27.10, -48.92], ['IT', -26.95, -48.75],
+];
+const MODELOS = [['ecmwf_ifs025', 'ECMWF'], ['gfs_seamless', 'GFS'], ['icon_seamless', 'ICON']];
+const r1 = x => x == null ? null : Math.round(x * 10) / 10;
+async function previsaoOpenMeteo() {
+  if (process.env.TESTAR_RESERVA) throw new Error('teste da reserva');   // TESTAR_RESERVA=1 node coletor.mjs --uma-vez
+  const lat = PONTOS_CHUVA.map(p => p[1]).join(','), lon = PONTOS_CHUVA.map(p => p[2]).join(',');
+  const base = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&past_days=3&forecast_days=4&timezone=GMT`;
+  let j = await get(`${base}&hourly=precipitation&models=${MODELOS.map(m => m[0]).join(',')}`, 'json'); if (!Array.isArray(j)) j = [j];
+  let pr = null; try { pr = await get(`${base}&hourly=precipitation_probability`, 'json'); if (!Array.isArray(pr)) pr = [pr]; } catch {}
+  const times = j[0].hourly.time, pontos = {}; const usados = new Set();
+  PONTOS_CHUVA.forEach(([id], i) => {
+    const h = j[i].hourly, series = MODELOS.map(([k, nome]) => [nome, h['precipitation_' + k]]).filter(([, s]) => s && s.some(x => x != null));
+    series.forEach(([n]) => usados.add(n));
+    const media = [], min = [], max = [];
+    for (let t = 0; t < times.length; t++) {
+      const vs = series.map(([, s]) => s[t]).filter(x => x != null);
+      media.push(vs.length ? r1(vs.reduce((a, b) => a + b, 0) / vs.length) : null); min.push(vs.length ? r1(Math.min(...vs)) : null); max.push(vs.length ? r1(Math.max(...vs)) : null);
+    }
+    pontos[id] = { media, min, max, prob: pr?.[i]?.hourly?.precipitation_probability || null };
+  });
+  if (!usados.size) throw new Error('Open-Meteo sem dados de modelos');
+  return { fonte: 'Open-Meteo', modelos: [...usados], t0: times[0] + ':00Z', n: times.length, pontos };
+}
+async function previsaoMetNorway() {
+  const ini = Math.floor(Date.now() / 3600e3) - 72, n = 72 + 96, pontos = {};
+  for (const [id, lat, lon] of PONTOS_CHUVA) {
+    const j = await get(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`, 'json');
+    const s = new Array(n).fill(null); for (let k = 0; k < 72; k++) s[k] = 0;   // passado: o site usa a chuva medida
+    for (const t of j.properties.timeseries) {
+      const k = Math.floor(Date.parse(t.time) / 3600e3) - ini; if (k < 0 || k >= n) continue;
+      const a1 = t.data.next_1_hours?.details?.precipitation_amount, a6 = t.data.next_6_hours?.details?.precipitation_amount;
+      if (a1 != null) s[k] = a1;
+      else if (a6 != null) for (let q = 0; q < 6 && k + q < n; q++) if (s[k + q] == null) s[k + q] = r1(a6 / 6);
+    }
+    pontos[id] = { media: s, min: s, max: s, prob: null };
+  }
+  return { fonte: 'MET Norway (reserva)', modelos: ['MET Norway'], t0: new Date(ini * 3600e3).toISOString(), n, pontos };
+}
+async function coletarPrevisao(falhas) {
+  try { return { gerado: new Date().toISOString(), ...(await previsaoOpenMeteo()) }; }
+  catch (e) { falhas.push('previsão Open-Meteo: ' + e.message); }
+  try { return { gerado: new Date().toISOString(), ...(await previsaoMetNorway()) }; }
+  catch (e) { falhas.push('previsão MET Norway: ' + e.message); }
+  return null;
+}
+
 // ---------- Tempo de deslocamento da cheia ----------
 // Para cada trecho (montante → jusante) procura picos de cheia no histórico de montante e mede
 // quantas horas depois o pico chega a jusante. Os eventos ficam em dados/propagacao.json
@@ -284,6 +337,7 @@ async function ciclo() {
   // se uma fonte falhar, mantém os dados anteriores dela
   if (!saida.estacoes.length && ultimo?.estacoes) saida.estacoes = ultimo.estacoes;
   if (!saida.chuva.length && ultimo?.chuva) saida.chuva = ultimo.chuva;
+  saida.previsao = await coletarPrevisao(saida.falhas) || ultimo?.previsao || null;
   await fs.writeFile(path.join(DADOS, 'atual.json'), JSON.stringify(saida));
   ultimo = saida;
   log(`coleta: ${saida.estacoes.length} sensores de nível, ${saida.chuva.length} pluviômetros` + (saida.falhas.length ? ` | falhas: ${saida.falhas.join('; ')}` : ''));
