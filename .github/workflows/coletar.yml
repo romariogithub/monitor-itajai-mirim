@@ -10,6 +10,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: write    # agendar a próxima execução
   contents: write   # gravar o ramo "dados"
   pages: write
   id-token: write
@@ -21,11 +22,14 @@ concurrency:
 jobs:
   coletar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
+      - name: Marcar início
+        run: echo "INICIO=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - name: Recuperar histórico (ramo dados)
@@ -74,3 +78,16 @@ jobs:
       - id: deploy2
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # O agendamento (cron) do GitHub é pouco confiável e às vezes passa horas sem rodar.
+      # Por isso cada execução espera completar 15 min e dispara a próxima.
+      # Para parar a sequência, cancele a execução em andamento na aba Actions.
+      - name: Agendar a próxima coleta
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          espera=$(( 900 - ($(date +%s) - INICIO) ))
+          if [ "$espera" -gt 0 ]; then sleep "$espera"; fi
+          gh workflow run coletar.yml --ref main
