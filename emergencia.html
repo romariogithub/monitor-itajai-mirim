@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emergência · Enchente no Itajaí-Mirim</title>
+<meta name="description" content="O que fazer antes, durante e depois de uma enchente na bacia do Itajaí-Mirim, telefones de emergência e situação dos rios agora.">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* página leve: sem bibliotecas nem mapas, para abrir rápido com sinal fraco */
+:root{--bg:#0b1220;--panel:#111a2e;--line:#24324d;--txt:#e6edf7;--mut:#8ea0bd;--ok:#22c55e;--warn:#eab308;--alert:#f97316;--crit:#ef4444;--acc:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 Inter,Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:19px}
+header a{color:var(--acc);font-size:14px}
+main{max-width:860px;margin:0 auto;padding:16px 16px 40px}
+h2{font-size:17px;margin:26px 0 10px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.tels{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tel{display:block;text-decoration:none;color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);text-align:center}
+.tel b{display:block;font-size:30px;line-height:1.1;color:#fff}
+.tel span{font-size:13px;color:var(--mut)}
+.tel.dc{border-color:#7f1d1d;background:#2a0b0b}.tel.dc b{color:#fecaca}
+.sms{margin-top:12px;padding:10px 12px;border-radius:10px;background:#0c2a3d;border:1px solid #1b5a7d;color:#bae6fd;font-size:14.5px}
+.rios{display:grid;gap:8px}
+.rio{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--c,#64748b)}
+.rio small{color:var(--mut);display:block;font-size:12.5px}
+.rio .n{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.rio .s{font-size:12.5px;color:var(--c)}
+.nivel{border-left:5px solid var(--c);padding-left:12px}
+.nivel h3{margin:0 0 4px;font-size:16px;color:var(--c)}
+ul{margin:6px 0;padding-left:20px} li{margin:3px 0}
+.muted{color:var(--mut);font-size:14px}
+a{color:var(--acc)}
+.aviso{font-size:14px;color:#fde68a;background:#3b2a07;border:1px solid #806014;border-radius:10px;padding:10px 12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚨 Emergência · enchente</h1>
+  <a href="./">← Monitor completo</a>
+</header>
+<main>
+  <section>
+    <div class="tels">
+      <a class="tel dc" href="tel:199"><b>199</b><span>Defesa Civil</span></a>
+      <a class="tel" href="tel:193"><b>193</b><span>Bombeiros</span></a>
+      <a class="tel" href="tel:192"><b>192</b><span>SAMU</span></a>
+      <a class="tel" href="tel:190"><b>190</b><span>Polícia Militar</span></a>
+    </div>
+    <div class="sms">📩 <b>Receba os alertas oficiais por SMS:</b> envie o seu <b>CEP</b> para o número <b>40199</b> (gratuito). Os alertas da Defesa Civil também chegam sozinhos no celular pelo <b>Defesa Civil Alerta</b>.</div>
+  </section>
+
+  <h2>Rios agora</h2>
+  <div class="rios" id="rios"><p class="muted">Carregando…</p></div>
+  <p class="muted" id="hora"></p>
+
+  <h2>O que fazer em cada situação</h2>
+  <section class="nivel" style="--c:var(--warn)">
+    <h3>Atenção: o rio está subindo</h3>
+    <ul>
+      <li>Acompanhe os boletins da Defesa Civil e este monitor.</li>
+      <li>Separe um <b>kit de emergência</b>: documentos num saco plástico, remédios de uso contínuo, água potável, lanterna, rádio a pilha, carregador e bateria extra.</li>
+      <li>Combine com a família para onde ir e como se encontrar se vocês se separarem.</li>
+      <li>Se a sua rua costuma alagar, comece a subir móveis, eletrodomésticos e documentos.</li>
+    </ul>
+  </section>
+  <section class="nivel" style="--c:var(--alert)">
+    <h3>Alerta: a cheia deve atingir áreas baixas</h3>
+    <ul>
+      <li>Prepare-se para sair. Não deixe para a última hora: à noite e com a rua alagada fica muito mais perigoso.</li>
+      <li>Se a água pode entrar em casa, desligue a energia no quadro geral e feche o gás.</li>
+      <li>Leve os animais junto ou deixe-os em local alto e seguro.</li>
+      <li>Ajude vizinhos idosos, pessoas com deficiência e famílias com crianças pequenas.</li>
+    </ul>
+  </section>
+  <section class="nivel" style="--c:var(--crit)">
+    <h3>Emergência: saia das áreas de risco</h3>
+    <ul>
+      <li>Vá para um lugar alto ou para o abrigo indicado pela Defesa Civil.</li>
+      <li><b>Não atravesse água corrente</b>, a pé ou de carro: pouca água em movimento já derruba uma pessoa e arrasta um carro.</li>
+      <li>Fique longe de fios caídos, postes e bueiros. Não encoste em equipamentos elétricos molhados.</li>
+      <li>Evite contato com a água da enchente. Ela pode transmitir leptospirose e outras doenças.</li>
+      <li>Fique atento também a deslizamentos de encostas: rachaduras, árvores inclinando e barulho de terra são sinais para sair.</li>
+    </ul>
+  </section>
+  <section class="nivel" style="--c:var(--ok)">
+    <h3>Depois: a água baixou</h3>
+    <ul>
+      <li>Só volte para casa quando a Defesa Civil liberar.</li>
+      <li>Antes de religar a energia, peça a avaliação de um eletricista. Verifique rachaduras nas paredes.</li>
+      <li>Limpe com água sanitária e use luvas e botas. Jogue fora alimentos e remédios que tiveram contato com a água.</li>
+      <li>Febre, dor muscular (principalmente na panturrilha) e dor de cabeça nas semanas seguintes podem ser leptospirose: procure um posto de saúde e conte que teve contato com a enchente.</li>
+    </ul>
+  </section>
+
+  <h2>Abrigos e informações oficiais</h2>
+  <section>
+    <p style="margin-top:0">Os abrigos são abertos pelas prefeituras conforme a cheia. A lista atualizada sai nos canais oficiais:</p>
+    <ul>
+      <li><a href="https://monitoramento.defesacivil.itajai.sc.gov.br/" target="_blank" rel="noopener">Defesa Civil de Itajaí</a> (níveis, marés e boletins)</li>
+      <li><a href="https://defesacivil.brusque.sc.gov.br/" target="_blank" rel="noopener">Defesa Civil de Brusque</a> (aplicativo Alerta Brusque)</li>
+      <li><a href="https://www.defesacivil.sc.gov.br/" target="_blank" rel="noopener">Defesa Civil de Santa Catarina</a></li>
+      <li><a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank" rel="noopener">Monitoramento da Defesa Civil de SC</a> (rios e radar)</li>
+    </ul>
+  </section>
+  <p class="aviso">Este portal reúne dados públicos e é complementar. Quem decide os alertas e a evacuação é a Defesa Civil: em caso de dúvida, ligue <b>199</b>.</p>
+</main>
+<script>
+// situação dos rios a partir do resumo publicado pelo coletor (arquivo pequeno)
+const PONTOS=[['DCSC-00024','Vidal Ramos','Itajaí-Mirim'],['DCSC-00018','Botuverá','Itajaí-Mirim'],['DCSC-00019','Brusque','Itajaí-Mirim'],
+  ['DC10','Itajaí · Limoeiro','Itajaí-Mirim'],['DC03','Itajaí · canal retificado','Itajaí-Mirim'],['DC02','Itajaí · centro','Itajaí-Açu'],['PADKND','Blumenau','Itajaí-Açu']];
+const COR={normal:'var(--ok)','atenção':'var(--warn)',alerta:'var(--alert)','emergência':'var(--crit)'};
+const fmt=v=>v==null?'—':v.toFixed(2).replace('.',',');
+fetch('dados/resumo.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
+  const by=Object.fromEntries(j.estacoes.map(e=>[e.id,e]));
+  document.getElementById('rios').innerHTML=PONTOS.filter(p=>by[p[0]]).map(([id,n,rio])=>{ const e=by[id], c=COR[e.situacao]||'#64748b',
+      min=Math.round((Date.now()-Date.parse(e.hora))/60e3), t={subindo:'▲ subindo',descendo:'▼ descendo',estavel:'■ estável'}[e.tendencia]||'';
+    return `<div class="rio" style="--c:${c}"><div><b>${n}</b><small>${rio} · ${min<90?'há '+min+' min':'leitura atrasada'}${t?' · '+t:''}</small></div><div><div class="n">${fmt(e.nivel_m)} m</div><div class="s">${e.situacao==='sem cota'?'':e.situacao}${e.cotas_estimadas&&e.situacao!=='sem cota'?' (cota estimada)':''}</div></div></div>`; }).join('');
+  document.getElementById('hora').textContent='Coleta de '+new Date(j.gerado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · atualiza a cada 15 min.';
+}).catch(()=>{ document.getElementById('rios').innerHTML='<p class="muted">Não foi possível carregar os níveis agora. Veja o portal da Defesa Civil ou ligue 199.</p>'; });
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

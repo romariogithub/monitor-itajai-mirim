@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Monitor Hidrológico · Itajaí-Mirim: vale com régua de nível (cores das cotas) e o rio -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12203c"/><stop offset="1" stop-color="#0b1220"/></linearGradient>
+    <radialGradient id="glow" cx=".22" cy=".12" r=".75"><stop offset="0" stop-color="#38bdf8" stop-opacity=".28"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="agua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#075985"/></linearGradient>
+    <linearGradient id="morro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22345a"/><stop offset="1" stop-color="#16233d"/></linearGradient>
+    <clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <rect width="512" height="512" fill="url(#glow)"/>
+    <!-- morros do vale -->
+    <path d="M0 318 L92 214 L158 262 L262 150 L352 236 L420 186 L512 262 V512 H0Z" fill="url(#morro)"/>
+    <path d="M0 318 L92 214 L158 262 L262 150 L352 236 L420 186 L512 262" fill="none" stroke="#2f4a78" stroke-width="6" stroke-linejoin="round"/>
+    <!-- régua de nível -->
+    <rect x="300" y="96" width="64" height="336" rx="12" fill="#0b1220" stroke="#e6edf7" stroke-width="8"/>
+    <rect x="312" y="108" width="40" height="70" rx="4" fill="#ef4444"/>
+    <rect x="312" y="186" width="40" height="70" rx="4" fill="#f97316"/>
+    <rect x="312" y="264" width="40" height="70" rx="4" fill="#eab308"/>
+    <rect x="312" y="342" width="40" height="78" rx="4" fill="#22c55e"/>
+    <g stroke="#e6edf7" stroke-width="6" stroke-linecap="round">
+      <path d="M364 140h26M364 218h26M364 296h26M364 374h26"/>
+      <path d="M364 179h14M364 257h14M364 335h14"/>
+    </g>
+    <!-- água subindo -->
+    <path d="M0 352 C64 324 128 324 192 352 S320 380 384 352 S480 326 512 340 V512 H0Z" fill="url(#agua)" opacity=".95"/>
+    <path d="M0 352 C64 324 128 324 192 352 S320 380 384 352 S480 326 512 340" fill="none" stroke="#bae6fd" stroke-width="10" stroke-linecap="round"/>
+    <path d="M40 420 C92 404 140 404 192 420 S300 436 352 420" fill="none" stroke="#7dd3fc" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+  </g>
+</svg>

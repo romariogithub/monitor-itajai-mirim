@@ -62,8 +62,10 @@ jobs:
       - name: Montar site
         run: |
           mkdir -p _site/dados
-          cp index.html river.js _site/
-          cp dados/atual.json _site/dados/
+          cp index.html emergencia.html river.js modelo.js sw.js manifest.webmanifest _site/
+          cp -r icons _site/
+          cp dados/atual.json dados/resumo.json _site/dados/
+          if [ -d dados/abertos ]; then cp -r dados/abertos _site/dados/; fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

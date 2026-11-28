@@ -13,6 +13,8 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Chuva medida | CEMADEN e Defesa Civil de SC |
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
 | Maré modelada | Open-Meteo Marine |
+| Radar de chuva (últimas 2 h) | RainViewer |
+| Áreas suscetíveis a inundação e setores de risco | Serviço Geológico do Brasil (SGB/CPRM) |
 | Traçado dos rios | © OpenStreetMap |
 
 ## Como funciona online
@@ -20,6 +22,16 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 O GitHub Actions (`.github/workflows/coletar.yml`) roda `node coletor.mjs --uma-vez` a cada 15 minutos. O histórico dos sensores (até 60 dias) fica no ramo `dados`, e o site é publicado no GitHub Pages. Cada execução agenda a próxima, porque o cron do GitHub é pouco confiável.
 
 As cheias encontradas no histórico ficam guardadas em `dados/propagacao.json`, que não expira. Esse arquivo registra quantas horas o pico leva de um ponto ao próximo, e a previsão usa esses tempos medidos.
+
+O coletor também roda o modelo de previsão (, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em . Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em , que não expira.
+
+## Páginas e arquivos publicados
+
+- : o portal. Pode ser instalado como app (, ícones em ) e abre sem internet com os últimos dados salvos ().
+- : página leve com telefones, o que fazer em cada situação e o nível dos rios agora.
+- : níveis e situação de cada sensor (arquivo pequeno).
+- : tudo o que o portal usa.
+- : histórico de cada sensor em CSV e JSON (até 60 dias), além de ,  e .
 
 Primeira configuração no GitHub: **Settings → Pages → Source: GitHub Actions**.
 

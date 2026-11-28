@@ -4,10 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor Hidrológico — Bacia do Rio Itajaí-Mirim</title>
+<meta name="description" content="Nível dos rios, chuva, radar, maré e previsão de cheia na bacia do Rio Itajaí-Mirim (Vidal Ramos, Botuverá, Brusque, Itajaí). Dados públicos, atualizados a cada 15 minutos.">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Itajaí-Mirim">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="river.js"></script>
+<script src="modelo.js"></script>
 <style>
 :root{--bg:#0b1220;--panel:#111a2e;--panel2:#162238;--line:#24324d;--txt:#e6edf7;--mut:#8ea0bd;--ok:#22c55e;--warn:#eab308;--alert:#f97316;--crit:#ef4444;--acc:#38bdf8}
 *{box-sizing:border-box}
@@ -158,6 +168,44 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .ficha .cotas{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
 @media(max-width:700px){.ficha-pane{top:auto;left:0;width:100%;max-height:88vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(100%)}
   .ficha-pane::before{content:'';display:block;width:42px;height:4px;border-radius:2px;background:#33415c;margin:0 auto 8px}}
+/* camadas do mapa: radar e áreas inundáveis */
+.maptg{margin:0 0 10px}
+.maptg button.on{background:#0e4a6b;border-color:#1b6d99;color:#fff}
+.rd-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(11,18,32,.88);border:1px solid #2f4466;border-radius:8px;padding:5px 9px;color:#e6edf7;font:12px Inter,Segoe UI,system-ui,sans-serif;max-width:calc(100vw - 80px)}
+.rd-bar button{padding:2px 9px;font-size:13px;line-height:1.3}
+.rd-bar input{width:120px;margin:0}
+.rd-bar b{font-variant-numeric:tabular-nums}
+.rd-scale{display:inline-block;width:64px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#9be7ff,#00a3e0,#0055c9,#ffe600,#ff9a00,#ff3c00,#d4006f)}
+@media(max-width:700px){.maptg button{font-size:11.5px;padding:3px 8px}.rd-bar{gap:5px;padding:4px 7px}.rd-bar input{width:90px}.rd-bar small,.rd-scale{display:none}}
+.lg-img{width:14px;height:10px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.leaflet-popup-content .muted{color:#8ea0bd}
+/* cabeçalho: botões extras */
+.btn-em{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid #7f1d1d;background:#3b0d0d;color:#fecaca;text-decoration:none;font-size:13px;font-weight:600}
+.btn-em:hover{border-color:#ef4444;color:#fff}
+#bInstall{display:none}
+.banner.off{background:#2a1f05;border:1px solid #806014;color:#fde68a}
+/* acerto da previsão */
+.ac-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
+@media(max-width:1100px){.ac-grid{grid-template-columns:1fr}}
+.ac-ev{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:var(--bg)}
+.ac-ev .t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ac-ev .ln{font-size:12.5px;color:var(--mut);margin-top:3px}
+/* cheias históricas */
+.hist{display:grid;gap:14px}
+.hist h4{margin:0 0 6px;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hb{display:grid;grid-template-columns:74px 1fr 62px;gap:8px;align-items:center;font-size:12.5px;margin:3px 0}
+.hb .tr{height:12px;border-radius:6px;background:rgba(255,255,255,.04);overflow:hidden}
+.hb .tr i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#334155,#64748b)}
+.hb.now .tr i{background:linear-gradient(90deg,#0369a1,#38bdf8)}
+.hb.now{font-weight:650}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums}
+/* saúde dos dados */
+.src-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.src-row .dot{flex:none;margin:0}
+.src-row .er{color:var(--warn);font-size:12px}
+.cmp{display:inline-block;width:60px;height:6px;border-radius:3px;background:rgba(255,255,255,.06);vertical-align:middle;margin-right:6px;overflow:hidden}
+.cmp i{display:block;height:100%;background:var(--ok)}
+.st-card .hl{font-size:11.5px;color:var(--warn)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fx .card{opacity:1;transform:none}}
 </style>
 <script>document.documentElement.classList.add('fx')</script>
@@ -172,13 +220,15 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <span class="pill"><span class="dot live-dot" id="liveDot" style="background:#64748b"></span>Sensores: <b id="liveTxt">—</b></span>
     <span class="pill">Atualizado: <b id="lastUpd">—</b></span>
     <button onclick="refreshAll()">⟳ Atualizar</button>
-    
+    <button id="bInstall" class="pri" onclick="instalarApp()">⬇ Instalar app</button>
+    <a class="btn-em" href="emergencia.html">🚨 Emergência</a>
   </div>
 </header>
 
 <main>
   <div class="banner warn" id="bannerOff" style="display:none">⚠ <b>O coletor não está rodando</b>, então os níveis ao vivo não estão disponíveis. Abra um terminal nesta pasta e rode <code>node coletor.mjs</code>, depois acesse <b>http://localhost:8000</b>. Chuva prevista e maré continuam funcionando.</div>
   <div class="banner info" id="bannerOn" style="display:none"></div>
+  <div class="banner off" id="bannerNet" style="display:none"></div>
 
   <div class="kpis">
     <div class="card kpi"><h2>Canal Retificado · agora</h2><div class="v" id="kNow">—</div><div class="sub" id="kNowSub">—</div><span class="tag bg-na" id="kNowTag">—</span></div>
@@ -193,6 +243,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
       <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
       <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
     </span></h2>
+    <div class="chips maptg" id="mapTg"><button data-l="radar" class="on" title="Radar de chuva das últimas 2 horas (RainViewer)">🌧️ Radar de chuva</button><button data-l="flood" title="Carta de suscetibilidade a inundação do Serviço Geológico do Brasil">🌊 Áreas sujeitas a inundação</button><button data-l="risk" title="Setores de risco mapeados pelo Serviço Geológico do Brasil">⚠️ Setores de risco</button></div>
     <div id="map"></div>
     <div id="map3dWrap" style="display:none">
       <div id="map3d"></div>
@@ -202,6 +253,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
       </div>
       <div id="m3dMsg" class="m3d-msg">Carregando relevo…</div>
     </div>
+    <div class="legend" id="legendSgb" style="display:none"></div>
     <div class="legend" id="legend3d" style="display:none"><span>Relevo real com altura exagerada 1,6× · satélite Esri · relevo AWS Terrain Tiles · no computador, segure o botão direito e arraste para inclinar e girar; no celular, use dois dedos</span></div>
     <div class="legend">
       <span><i style="background:var(--ok)"></i>Normal</span><span><i style="background:var(--warn)"></i>Atenção</span>
@@ -227,6 +279,11 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Tempo de deslocamento da cheia <span class="note muted">quanto o pico leva para chegar de um ponto ao próximo · medido nas cheias registradas pelos sensores</span></h2>
     <div id="travel" class="travel"></div>
     <p class="muted small" id="travelNote" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="card s12">
+    <h2>Acerto da previsão <span class="note muted">o coletor guarda a previsão a cada 3 h e depois compara com o que os sensores mediram</span></h2>
+    <div id="acerto"></div>
   </div>
 
   <div class="card s6">
@@ -257,9 +314,33 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <details class="tbl-more"><summary>Ver todas em tabela</summary><div class="scroll"><table id="tblLive"></table></div></details>
   </div>
 
+  <div class="card s6">
+    <h2>Comparação com cheias históricas <span class="note muted">nível de agora × picos das grandes enchentes</span></h2>
+    <div id="hist" class="hist"></div>
+    <p class="muted small" style="margin:12px 0 0">Picos de régua divulgados pelo AlertaBlu, pela Defesa Civil e pela imprensa (<a href="https://www.nsctotal.com.br/?p=6987171" target="_blank">NSC Total</a>, <a href="https://omunicipio.com.br/enchente-de-2011-impulsionou-evolucao-da-defesa-civil-de-brusque/" target="_blank">O Município</a>). Os sensores usam a mesma régua de referência, mas pode haver diferenças de alguns centímetros. Itajaí não aparece porque os sensores DC01–DC11 usam referência própria, diferente das marcas históricas.</p>
+  </div>
+  <div class="card s6">
+    <h2>Saúde dos dados <span class="note muted" id="saudeRes"></span></h2>
+    <div id="saudeFontes"></div>
+    <details class="tbl-more" open><summary>Sensores</summary><div class="scroll"><table id="tblSaude"></table></div></details>
+  </div>
+
   <div class="card s12">
     <h2>Pluviômetros na bacia <span class="note muted">CEMADEN e Defesa Civil de SC · acumulados medidos</span></h2>
     <div class="scroll" style="max-height:360px"><table id="tblCem"></table></div>
+  </div>
+
+  <div class="card s12">
+    <h2>Dados abertos <span class="note muted">baixe o histórico ou use os arquivos JSON em outros sistemas · horários em UTC</span></h2>
+    <div class="row small" style="gap:6px 18px;margin-bottom:10px">
+      <span>Agora: <a href="dados/resumo.json" target="_blank">resumo.json</a> <span class="muted">(níveis e situação, leve)</span></span>
+      <span><a href="dados/atual.json" target="_blank">atual.json</a> <span class="muted">(tudo o que o site usa)</span></span>
+      <span><a href="dados/abertos/estacoes.json" target="_blank">estacoes.json</a> <span class="muted">(lista de sensores e arquivos)</span></span>
+      <span><a href="dados/abertos/propagacao.json" target="_blank">propagacao.json</a> <span class="muted">(cheias medidas)</span></span>
+      <span><a href="dados/abertos/acerto.json" target="_blank">acerto.json</a> <span class="muted">(previsto × medido)</span></span>
+    </div>
+    <div class="scroll" style="max-height:340px"><table id="tblAbertos"><tr><td class="muted">Carregando…</td></tr></table></div>
+    <p class="muted small" style="margin:8px 0 0">Até 60 dias por sensor, com todas as leituras guardadas. Os dados são das fontes públicas citadas abaixo: ao usar, cite a fonte original. Atualizado a cada coleta.</p>
   </div>
 
   <div class="card s12">
@@ -278,7 +359,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Fontes e boas práticas</h2>
     <ul class="muted" style="line-height:1.7;margin:0;padding-left:18px">
       <li>Níveis: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC (rede estadual, que também tem o radar meteorológico)</a> · <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios" target="_blank">Defesa Civil de Itajaí (telemetria DC01–DC11, Brusque/DCSC, Blumenau/AlertaBlu, Rio do Sul/DCSC)</a> · <a href="https://defesacivil.brusque.sc.gov.br/" target="_blank">Defesa Civil de Brusque</a></li>
-      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Traçado dos rios: © OpenStreetMap</li>
+      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Radar de chuva: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a> · Áreas suscetíveis a inundação e setores de risco: <a href="https://geoportal.sgb.gov.br/" target="_blank">Serviço Geológico do Brasil (SGB/CPRM)</a> · Traçado dos rios: © OpenStreetMap</li>
       <li><b>Histórico</b>: o coletor guarda até 60 dias de cada sensor em <code>dados/historico/</code>. Com algumas cheias registradas dá para calibrar o modelo (CN, ganho, atraso) com dados reais.</li>
       <li><b>Autoridade</b>: a Defesa Civil é a fonte oficial de alertas. Este portal é complementar. Emergência: <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</li>
     </ul>
@@ -294,208 +375,43 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 </div>
 
 <script>
-/* ============================ CONFIGURAÇÃO ============================ */
-const DEFAULT_CHAIN=[
-  {id:'VR',nome:'Vidal Ramos',sensor:'DCSC-00024',lat:-27.3855,lon:-49.3581,base:2.5,att:3,alr:4,emg:5,cn:68,tp:6,k:2.0,up:null,alpha:0,lag:0,rain:['CAB','VR']},
-  {id:'BT',nome:'Botuverá',sensor:'DCSC-00018',lat:-27.1862,lon:-49.1206,base:3.0,att:4,alr:5.5,emg:7,cn:70,tp:8,k:2.0,up:'VR',alpha:0.8,lag:6,rain:['BT']},
-  {id:'BQ',nome:'Brusque',sensor:'DCSC-00019',lat:-27.098,lon:-48.917,base:1.5,att:3.5,alr:5,emg:6,cn:72,tp:10,k:2.3,up:'BT',alpha:0.9,lag:4,rain:['GB','BQ']},
-  {id:'LM',nome:'Itajaí · Limoeiro',sensor:'DC10',lat:-27.0335,lon:-48.8614,base:3.5,att:8,alr:9,emg:10,cn:72,tp:10,k:1.4,up:'BQ',alpha:1.0,lag:3,rain:['BQ','IT']},
-  {id:'IC',nome:'Itajaí · Canal Retificado',sensor:'DC03',lat:-26.9118,lon:-48.7192,base:0.4,att:1.48,alr:1.85,emg:2.5,cn:75,tp:12,k:0.45,up:'LM',alpha:1.0,lag:5,rain:['IT'],tide:0.8,tideLag:1,tideAuto:1,acu:0.5},
-];
-const ACU_IDS=['DCSC-00013','PADKND','DCSC-00005','DCSC-00030','DC11','DC02','DC01'];   // montante → foz
-const ACU_PROP={PADKND:['DCSC-00013',10,0.5],'DCSC-00005':['PADKND',4,0.7],'DCSC-00030':['DCSC-00005',4,0.6],DC11:['DCSC-00030',4,0.4],DC02:['DCSC-00030',6,0.3],DC01:['DCSC-00030',7,0.1]}; // [origem, atraso h, fator]
-const TIDAL=new Set(['DC01','DC02','DC03','DC04','DC06','DC09','DC11','DCSC-00005','DCSC-00030']);
-const MIRIM_EXTRA=['DC04','DC05','DC06'];
-const RAIN_PTS=[
-  {id:'CAB',nome:'Cabeceiras (alto Itajaí-Mirim)',lat:-27.45,lon:-49.47,cem:/VIDAL RAMOS|PRESIDENTE NEREU/},
-  {id:'VR',nome:'Vidal Ramos',lat:-27.39,lon:-49.36,cem:/VIDAL RAMOS/},
-  {id:'BT',nome:'Botuverá',lat:-27.20,lon:-49.08,cem:/BOTUVER/},
-  {id:'GB',nome:'Guabiruba',lat:-27.09,lon:-48.98,cem:/GUABIRUBA/},
-  {id:'BQ',nome:'Brusque',lat:-27.10,lon:-48.92,cem:/BRUSQUE/},
-  {id:'IT',nome:'Itajaí / baixo curso',lat:-26.95,lon:-48.75,cem:/ITAJA/},
-];
-const TIDE_PT={lat:-26.91,lon:-48.60};
-const FRESH_MS=3*3600e3;
-
-/* ============================ ESTADO ============================ */
-const CH=structuredClone(DEFAULT_CHAIN);
 const ENDPOINT='';
-let LIVE=null, rain=null, tide=null, model=null, TIDEFIT=null, ACU={}, TA=null;
 let map, riverLayer, stLayer, rainLayer, charts={};
 
-
-/* ============================ UTIL ============================ */
-const fmt=(v,d=2)=>v==null||isNaN(v)?'—':(+v).toFixed(d).replace('.',',');
-const hh=d=>d.toLocaleString('pt-BR',{weekday:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-const hm=d=>new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
-const sum=a=>a.reduce((x,y)=>x+(y||0),0);
-const ST_LABEL={ok:'Normal',warn:'Atenção',alert:'Alerta',crit:'Emergência',na:'Sem dado'};
-const ST_COLOR={ok:'#22c55e',warn:'#eab308',alert:'#f97316',crit:'#ef4444',na:'#64748b'};
-function statusC(c,v){ if(v==null||isNaN(v)||!c||(c.att==null&&c.alr==null&&c.emg==null))return 'na'; if(c.emg!=null&&v>=c.emg)return 'crit'; if(c.alr!=null&&v>=c.alr)return 'alert'; if(c.att!=null&&v>=c.att)return 'warn'; return 'ok'; }
-const byId=id=>CH.find(s=>s.id===id);
-const sensor=id=>LIVE?.byId?.[id]||null;
-const fresh=e=>e&&Date.now()-Date.parse(e.hora)<FRESH_MS;
-function cotas(s){ const e=s.sensor&&sensor(s.sensor); const c=e?.cotas; return c&&c.atencao!=null?{att:c.atencao,alr:c.alerta,emg:c.emergencia,oficial:!e.cotasEstimadas}:{att:s.att,alr:s.alr,emg:s.emg,oficial:false}; }
-const cotasSensor=e=>({att:e.cotas?.atencao,alr:e.cotas?.alerta,emg:e.cotas?.emergencia});
-function idxOf(t){ return Math.round((t-rain.times[0].getTime())/3600e3); }
-function obsHourly(serie){ const n=rain.times.length, s=new Array(n).fill(0), c=new Array(n).fill(0);
-  for(const [t,v] of serie||[]){ const k=idxOf(Date.parse(t)); if(k>=0&&k<n&&v!=null){ s[k]+=v; c[k]++; } }
-  return s.map((x,i)=>c[i]?x/c[i]:null); }
 
 /* ============================ DADOS ============================ */
 async function loadLive(){
   const url=ENDPOINT||'dados/atual.json';
   try{ const r=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error(r.status);
-    const j=await r.json(); LIVE={...j, byId:Object.fromEntries((j.estacoes||[]).map(e=>[e.id,e]))};
-  }catch(e){ LIVE=null; console.warn('dados ao vivo indisponíveis',e); }
+    setLive(await r.json());
+  }catch(e){ setLive(null); console.warn('dados ao vivo indisponíveis',e); }
 }
-// Previsão de chuva, nesta ordem:
-//  1) a que o coletor salvou (média de ECMWF + GFS + ICON pelo Open-Meteo, ou MET Norway como reserva), se tiver menos de 6 h;
-//  2) consulta direta ao Open-Meteo (um modelo só), se o coletor estiver sem previsão.
-const gmt=t=>new Date(t.endsWith('Z')?t:t+'Z');
-function setRain(times,byPt,minPt,maxPt,prob,info){
-  const now=Date.now(); let i0=0; times.forEach((t,i)=>{ if(t.getTime()<=now) i0=i; });
-  const modelPt={}; for(const k in byPt) modelPt[k]=byPt[k].slice();
-  rain={times,byPt,minPt,maxPt,modelPt,prob,i0,obsN:{},...info};
-}
+// Previsão de chuva: a que o coletor salvou (3 modelos ou reserva), se tiver menos de 6 h; senão, consulta direta ao Open-Meteo.
 async function loadRain(){
   const P=LIVE?.previsao;
-  if(P&&P.pontos&&Date.now()-Date.parse(P.gerado)<6*3600e3){
-    const t0=Date.parse(P.t0), times=[...Array(P.n)].map((_,k)=>new Date(t0+k*3600e3)), b={},lo={},hi={},pr={};
-    for(const p of RAIN_PTS){ const q=P.pontos[p.id]; if(!q) throw new Error('previsão sem o ponto '+p.id);
-      b[p.id]=q.media.map(v=>v||0); lo[p.id]=q.min.map(v=>v||0); hi[p.id]=q.max.map(v=>v||0); pr[p.id]=q.prob||[]; }
-    return setRain(times,b,lo,hi,pr,{fonte:P.fonte,modelos:P.modelos,gerado:P.gerado});
-  }
-  const lat=RAIN_PTS.map(p=>p.lat).join(','), lon=RAIN_PTS.map(p=>p.lon).join(',');
-  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation,precipitation_probability&past_days=3&forecast_days=4&timezone=GMT`);
-  if(!r.ok) throw new Error('Open-Meteo '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
-  const times=j[0].hourly.time.map(gmt), b={},pr={};
-  RAIN_PTS.forEach((p,i)=>{ b[p.id]=j[i].hourly.precipitation.map(v=>v||0); pr[p.id]=j[i].hourly.precipitation_probability; });
-  const cp=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v.slice()]));
-  setRain(times,b,cp(b),cp(b),pr,{fonte:'Open-Meteo (consulta direta)',modelos:['melhor modelo disponível'],gerado:new Date().toISOString()});
+  if(P&&P.pontos&&Date.now()-Date.parse(P.gerado)<6*3600e3) return rainFromPrevisao(P);
+  const r=await fetch(OM_RAIN_URL()); if(!r.ok) throw new Error('Open-Meteo '+r.status);
+  rainFromOpenMeteo(await r.json());
 }
+// maré: consulta direta ao Open-Meteo Marine; se falhar, usa a cópia que o coletor salvou
 async function loadTide(){
-  const r=await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${TIDE_PT.lat}&longitude=${TIDE_PT.lon}&hourly=sea_level_height_msl&past_days=3&forecast_days=4&timezone=GMT`);
-  if(!r.ok) throw new Error('Marine '+r.status); const j=await r.json();
-  tide={times:j.hourly.time.map(gmt),h:j.hourly.sea_level_height_msl};
-}
-
-/* ---- chuva medida (CEMADEN) substitui o modelo nas últimas 72 h ---- */
-function gaugeHourly(g){
-  if(g.h72==null||!g.hora||Date.now()-Date.parse(g.hora)>FRESH_MS) return null;
-  const B=[[1,g.h1],[3,g.h3],[6,g.h6],[12,g.h12],[24,g.h24],[48,g.h48],[72,g.h72]];
-  const out=new Array(72).fill(0); let pH=0,pV=0;
-  for(const [h,v] of B){ if(v==null) continue; const val=Math.max(pV,v), rate=(val-pV)/(h-pH); for(let k=pH;k<h;k++) out[71-k]=rate; pH=h; pV=val; }
-  return out;
-}
-function applyObsRain(){
-  if(!LIVE?.chuva) return;
-  for(const p of RAIN_PTS){
-    const gs=LIVE.chuva.filter(g=>p.cem.test(g.cidade)).map(gaugeHourly).filter(Boolean);
-    rain.obsN[p.id]=gs.length; if(!gs.length) continue;
-    for(let k=0;k<72;k++){ const i=rain.i0-71+k; if(i>=0){ const v=avg(gs.map(g=>g[k])); rain.byPt[p.id][i]=rain.minPt[p.id][i]=rain.maxPt[p.id][i]=v; } }
-  }
-}
-
-/* ---- maré alinhada ao eixo horário ---- */
-function tideAligned(){ const n=rain.times.length, a=new Array(n).fill(null); if(!tide) return a;
-  tide.times.forEach((t,j)=>{ const k=idxOf(t.getTime()); if(k>=0&&k<n) a[k]=tide.h[j]; }); return a; }
-function fitTide(id){
-  const e=sensor(id); if(!e||!tide) return null; const oh=obsHourly(e.serie); let best=null;
-  for(let L=0;L<=4;L++){ const xs=[],ys=[];
-    for(let i=0;i<=rain.i0;i++){ if(oh[i]==null||i-L<0||TA[i-L]==null) continue; xs.push(TA[i-L]); ys.push(oh[i]); }
-    if(xs.length<12) continue; const mx=avg(xs),my=avg(ys); let sxy=0,sxx=0,syy=0;
-    xs.forEach((x,i)=>{ sxy+=(x-mx)*(ys[i]-my); sxx+=(x-mx)**2; syy+=(ys[i]-my)**2; });
-    if(!sxx||!syy) continue; const b=sxy/sxx, r2=sxy*sxy/(sxx*syy);
-    if(!best||r2>best.r2) best={a:my-b*mx,b,lag:L,r2,n:xs.length}; }
-  return best;
-}
-
-/* ---- Itajaí-Açu: medido + projeção (tendência amortecida / maré / propagação) ---- */
-// Para cada sensor do Açu: "base" = nível sem a oscilação da maré.
-//  - maré detectada pelos dados (regressão com a maré prevista, R² > 0,4): base = medido − β·maré
-//  - oscila mas sem ajuste bom: base = média móvel de 13 h (um ciclo de maré)
-// Futuro: só a estação mais a montante usa tendência própria (amortecida e limitada a ±1 m);
-// as demais recebem a variação da estação de montante com atraso e atenuação (sem contar em dobro).
-function buildAcu(){
-  ACU={}; const n=rain.times.length, i0=rain.i0;
-  for(const id of ACU_IDS){
-    const e=sensor(id); if(!e) continue; const oh=obsHourly(e.serie);
-    let last=i0; while(last>0&&oh[last]==null) last--; if(oh[last]==null) continue;
-    const fit=TIDAL.has(id)?fitTide(id):null, tidal=fit&&fit.r2>0.4;  // só sensores do baixo curso (evita correlação espúria rio acima)
-    const rec=oh.slice(Math.max(0,last-24),last+1).filter(v=>v!=null), amp=rec.length?Math.max(...rec)-Math.min(...rec):0;
-    const base=new Array(n).fill(null);
-    for(let i=0;i<=last;i++){
-      if(tidal){ if(oh[i]!=null&&TA[i-fit.lag]!=null) base[i]=oh[i]-fit.b*TA[i-fit.lag]; }
-      else if(TIDAL.has(id)&&amp>0.25){ const w=oh.slice(Math.max(0,i-12),i+1).filter(v=>v!=null); if(w.length) base[i]=avg(w); }
-      else base[i]=oh[i];
-    }
-    for(let i=1;i<=last;i++) if(base[i]==null) base[i]=base[i-1];
-    const b0=base[last]??oh[last], pr=ACU_PROP[id], src=pr&&ACU[pr[0]];
-    for(let i=last+1;i<n;i++){
-      if(src){ const [_,lag,f]=pr, a=src.base[i-lag], r=src.base[last-lag]; base[i]=b0+(a!=null&&r!=null?f*(a-r):0); }
-      else{ const ref=base[last-3], slope=ref!=null?(b0-ref)/3:0, tau=6; base[i]=b0+Math.max(-1,Math.min(1,slope*tau*(1-Math.exp(-(i-last)/tau)))); }
-    }
-    const full=oh.slice(); for(let i=last+1;i<n;i++) full[i]=base[i]+(tidal?fit.b*(TA[i-fit.lag]??0):0);
-    ACU[id]={e,full,mean:base,base,last,fit:tidal?fit:null};
-  }
-}
-function acuBackwater(){ const n=rain.times.length, a=new Array(n).fill(0), d=ACU.DC02; if(!d) return a;
-  const ref=d.mean[rain.i0]; for(let i=rain.i0+1;i<n;i++) a[i]=(d.mean[i]??ref)-ref; return a; }
-
-/* ============================ MODELO ============================ */
-function basinRain(s){ const n=rain.times.length,out=new Array(n).fill(0);
-  s.rain.forEach(pid=>rain.byPt[pid].forEach((v,i)=>out[i]+=v/s.rain.length)); return out; }
-function triUH(tp){ const tb=Math.max(2,Math.round(2.67*tp)),u=[]; for(let t=0;t<=tb;t++) u.push(t<=tp?t/tp:Math.max(0,(tb-t)/(tb-tp))); const s=sum(u); return u.map(x=>x/s); }
-function obsNow(s){
-  if(s.sensor){ const e=sensor(s.sensor); return fresh(e)?{nivel:e.nivel,hora:e.hora,src:'sensor'}:null; }
-  return null;
-}
-// tempo de deslocamento: usa o medido nas cheias registradas (2+ cheias = mediana; 1 cheia = média com o valor de referência)
-function lagInfo(s){ const p=LIVE?.propagacao?.[s.id];
-  if(p&&p.n>=2) return {h:p.mediana,src:'medido',n:p.n,p};
-  if(p&&p.n===1) return {h:Math.round((s.lag+p.mediana)/2),src:'parcial',n:1,p};
-  return {h:s.lag,src:'referência',n:0,p}; }
-function runModel(){
-  const n=rain.times.length,i0=rain.i0; model={}; const Q={};
-  for(const s of CH) s._lag=s.up?lagInfo(s).h:0;
-  TA=tideAligned(); TIDEFIT=fitTide('DC03'); buildAcu(); const bw=acuBackwater();
-  for(const s of CH){
-    const P=basinRain(s),S=25400/s.cn-254,Ia=0.2*S; let cum=0,prev=0; const inc=[];
-    for(let i=0;i<n;i++){ cum+=P[i]; const q=cum>Ia?((cum-Ia)**2)/(cum+0.8*S):0; inc.push(q-prev); prev=q; }
-    const uh=triUH(s.tp), q=new Array(n).fill(0);
-    for(let i=0;i<n;i++){ if(!inc[i])continue; for(let j=0;j<uh.length&&i+j<n;j++) q[i+j]+=inc[i]*uh[j]; }
-    if(s.up&&Q[s.up]){ const u=Q[s.up]; for(let i=0;i<n;i++) q[i]+=s.alpha*u[Math.max(0,i-s._lag)]; }
-    Q[s.id]=q;
-    let lvl=q.map(v=>s.base+s.k*Math.pow(Math.max(0,v),0.6));
-    if(s.tide!=null){ const tf=(s.tideAuto&&TIDEFIT&&TIDEFIT.r2>0.4)?TIDEFIT:{b:s.tide,lag:s.tideLag}; s._tf=tf;
-      lvl=lvl.map((v,i)=>v+tf.b*(TA[Math.max(0,i-tf.lag)]??0)); }
-    if(s.acu) lvl=lvl.map((v,i)=>v+s.acu*bw[i]);
-    const o=obsNow(s); if(o){ const off=o.nivel-lvl[i0]; lvl=lvl.map(v=>v+off); }
-    model[s.id]=lvl;
-  }
-  model._bw=bw;
-}
-function stats(s){
-  const L=model[s.id],i0=rain.i0,n=L.length,c=cotas(s); let pk=i0; for(let i=i0;i<n;i++) if(L[i]>L[pk]) pk=i;
-  const first=th=>{ if(th==null) return null; if(L[i0]>=th) return 0; for(let i=i0;i<n;i++) if(L[i]>=th) return i-i0; return null; };
-  let max24=-1e9; for(let i=i0;i<=Math.min(n-1,i0+24);i++) max24=Math.max(max24,L[i]);
-  return {now:L[i0],peak:L[pk],peakH:pk-i0,peakT:rain.times[pk],tAtt:first(c.att),tAlr:first(c.alr),tEmg:first(c.emg),max24,rate6:(L[Math.min(n-1,i0+6)]-L[i0])/6,c};
+  try{ const r=await fetch(OM_TIDE_URL()); if(!r.ok) throw new Error('Marine '+r.status); tideFromMarine(await r.json()); }
+  catch(e){ if(LIVE?.mare) tideFromMarine(LIVE.mare); else throw e; }
 }
 
 /* ============================ MAPA ============================ */
 function initMap(){
   map=L.map('map').setView([-27.05,-49.0],10);
   const base={
-    'Cartográfico (escuro)':L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:16}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16})]),
-    'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19}),
+    'Cartográfico (escuro)':L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:16,crossOrigin:true}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,crossOrigin:true})]),
+    'Satélite':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19,crossOrigin:true}),
     'Relevo':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{attribution:'© OpenTopoMap',maxZoom:17}),
     'OpenStreetMap':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}),
   };
   base['Cartográfico (escuro)'].addTo(map);
   riverLayer=L.layerGroup().addTo(map); stLayer=L.layerGroup().addTo(map); rainLayer=L.layerGroup().addTo(map);
-  L.control.layers(base,{'Rios (status)':riverLayer,'Estações':stLayer,'Chuva':rainLayer}).addTo(map);
+  initCamadas();
+  L.control.layers(base,{'Rios (status)':riverLayer,'Estações':stLayer,'Chuva prevista':rainLayer,'Radar de chuva':radarLayer,'Áreas sujeitas a inundação (SGB)':floodLayer,'Setores de risco (SGB)':riskLayer}).addTo(map);
   const all=[...(window.RIVER_GEOM||[]).flatMap(w=>w.p)]; if(all.length) map.fitBounds(L.latLngBounds(all),{padding:[20,20]});
 }
 // nós usados para colorir o rio: {lat,lon,val,c,nome}
@@ -526,7 +442,7 @@ function riverSegs(geom,nodes,thin){
 function drawRiver(geom,nodes,thin){
   for(const r of riverSegs(geom,nodes,thin)){
     L.polyline(r.seg,{color:'#0b1220',weight:r.w+4,opacity:.8,interactive:false}).addTo(riverLayer);
-    const pl=L.polyline(r.seg,{color:ST_COLOR[r.st],weight:r.w,opacity:.95,className:'flow'}).addTo(riverLayer);
+    const pl=L.polyline(r.seg,{bubblingMouseEvents:false,color:ST_COLOR[r.st],weight:r.w,opacity:.95,className:'flow'}).addTo(riverLayer);
     setTimeout(()=>{ const el=pl.getElement(); if(el) el.style.animationDuration=(3.6-3.0*r.rel).toFixed(2)+'s'; },0);
     pl.bindTooltip(r.label,{sticky:true});
   }
@@ -547,21 +463,90 @@ function paintMap(){
   drawRiver(mir,N.mir); drawRiver(can,N.can);
   // estações da cadeia
   for(const s of CH){ const f=stats(s), v=mode==='now'?f.now:f.max24, st=statusC(f.c,v), o=obsNow(s), live=o?.src==='sensor';
-    L.circleMarker([s.lat,s.lon],{radius:9,color:'#fff',weight:2,fillColor:ST_COLOR[st],fillOpacity:live?1:0.25,dashArray:live?null:'3 3'}).addTo(stLayer)
+    L.circleMarker([s.lat,s.lon],{bubblingMouseEvents:false,radius:9,color:'#fff',weight:2,fillColor:ST_COLOR[st],fillOpacity:live?1:0.25,dashArray:live?null:'3 3'}).addTo(stLayer)
       .bindPopup(`<b>${s.nome}</b><br>${live?`Sensor <b>${s.sensor}</b>: <b>${fmt(o.nivel)} m</b> às ${hm(o.hora)}`:'<i>Sensor sem leitura recente: nível estimado pelo modelo</i>'}<br>Pico previsto: <b>${fmt(f.peak)} m</b> em ${f.peakH} h<br>Tendência 6 h: ${f.rate6>=0?'+':''}${fmt(f.rate6*100,0)} cm/h<br>Cotas ${f.c.oficial?'oficiais':'estimadas (confirmar com a Defesa Civil)'}: ${fmt(f.c.att,2)} / ${fmt(f.c.alr,2)} / ${fmt(f.c.emg,2)} m${s.sensor&&sensor(s.sensor)?`<br><a href="#" onclick="openFicha('${s.sensor}');return false">Abrir ficha da estação →</a>`:''}`)
       .bindTooltip(s.nome,{permanent:true,direction:'right',offset:[10,0],className:'lbl'}); }
   // demais sensores ao vivo
   for(const e of LIVE?.estacoes||[]){ if(CH.some(s=>s.sensor===e.id)||e.lat==null) continue;
     const st=statusC(cotasSensor(e),e.nivel), isAcu=ACU_IDS.includes(e.id);
-    L.circleMarker([e.lat,e.lon],{radius:isAcu?7:5,color:'#fff',weight:1.5,fillColor:ST_COLOR[st],fillOpacity:1}).addTo(stLayer)
+    L.circleMarker([e.lat,e.lon],{bubblingMouseEvents:false,radius:isAcu?7:5,color:'#fff',weight:1.5,fillColor:ST_COLOR[st],fillOpacity:1}).addTo(stLayer)
       .bindPopup(`<b>${e.id} · ${e.nome}</b><br>${e.rio}<br>Nível: <b>${fmt(e.nivel)} m</b> às ${hm(e.hora)} (${e.tendencia||'—'})<br>Cotas oficiais: ${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)} m<br><span class="muted">${e.fonte}</span>${TIDAL.has(e.id)?'<br><i>Sensor com influência de maré</i>':''}<br><a href="#" onclick="openFicha('${e.id}');return false">Abrir ficha da estação →</a>`)
       .bindTooltip(isAcu?e.nome.replace(/^Rio Itaja.-A.u.? ?[-–] ?/,'Açu · '):e.id,{permanent:isAcu,direction:'right',offset:[8,0],className:'lbl'}); }
   // chuva
   for(const p of RAIN_PTS){ const a=rain.byPt[p.id],i0=rain.i0, f24=sum(a.slice(i0+1,i0+25)), f72=sum(a.slice(i0+1,i0+73)), p72=sum(a.slice(Math.max(0,i0-71),i0+1));
     const c=f24>80?'#ef4444':f24>50?'#f97316':f24>25?'#eab308':'#38bdf8';
-    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div style="width:13px;height:13px;background:${c};transform:rotate(45deg);border:2px solid #fff;border-radius:2px"></div>`,iconSize:[13,13]})})
+    L.marker([p.lat,p.lon],{bubblingMouseEvents:false,icon:L.divIcon({className:'',html:`<div style="width:13px;height:13px;background:${c};transform:rotate(45deg);border:2px solid #fff;border-radius:2px"></div>`,iconSize:[13,13]})})
       .addTo(rainLayer).bindPopup(`<b>${p.nome}</b><br>Últimas 72 h: <b>${fmt(p72,1)} mm</b> ${rain.obsN[p.id]?`(medida: ${rain.obsN[p.id]} pluviômetro(s))`:'(modelo)'}<br>Próximas 24 h: <b>${fmt(f24,0)} mm</b><br>Próximas 72 h: ${fmt(f72,0)} mm`); }
   paint3d();
+}
+
+/* ============================ RADAR E ÁREAS INUNDÁVEIS ============================ */
+// Radar: RainViewer (gratuito, últimas 2 h em quadros de 10 min; a versão gratuita só vai até o zoom 7, por isso fica suave ao aproximar).
+// Áreas inundáveis e setores de risco: Serviço Geológico do Brasil (SGB/CPRM), serviço WMS público.
+const SGB='https://geoportal.sgb.gov.br/server/';
+const LEG_INUND=[["Alta","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljSgdkTVNbQxd/gGf3TIVIACuMF9roF9uFPgaO5UIfPwwlIDk+XC8Fn4jL01IAAAAASUVORK5CYII="],["Média","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljUEZzU1NbQxd/gGf3TIVIACuMF9roF9uFPgaO5UIfPwwlIDk+WkUFEy5jmw4AAAAASUVORK5CYII="],["Baixa","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAN0lEQVQ4je3MMREAMAgDQHIXQfGvAkd0Zk628gKe3TMVIgGsMF5oo19sF/oYOJYLffwwlIDk+ABY9QSz4nqJXQAAAABJRU5ErkJggg=="]], LEG_RISCO=[["Muito alto","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5ysCwmYGKgIWahqEYKM3A4MtAJniK5EvauZBagIVqJkHBqIGUAxYqmIECRg0cUWH4lEoF7eD3MgCF2wWBfMl2zgAAAABJRU5ErkJggg=="],["Alto","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5OoNhMwMVAQs1DUMxUDqDwZeBTPAUyZe0cyG1AAvVTIKCUQMpByxUMAMFjBo4osLwKZUK2sHvZQBV2QexMJ2SbwAAAABJRU5ErkJggg=="],["Médio","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5+pRhMwMVAQs1DUMxUFqawZeBTPAUyZe0cyG1AAvVTIKCUQMpByxUMAMFjBo4osLwKZUK2sHvZQBwqghLGaCfkwAAAABJRU5ErkJggg=="]];
+let radarLayer, floodLayer, riskLayer, rdCtl;
+const RADAR={frames:[],host:'',layers:{},i:0,play:!matchMedia('(prefers-reduced-motion: reduce)').matches,hold:0,carregado:0};
+function initCamadas(){
+  map.createPane('sgb').style.zIndex=330; map.createPane('radar').style.zIndex=360; map.getPane('radar').style.pointerEvents='none';
+  const wms=(svc,op)=>L.tileLayer.wms(SGB+'services/gestaoterritorial/'+svc+'/MapServer/WMSServer',{layers:'0',format:'image/png',transparent:true,opacity:op,pane:'sgb',maxZoom:19,attribution:'Áreas inundáveis e setores de risco: <a href="https://www.sgb.gov.br/" target="_blank">SGB/CPRM</a>'});
+  floodLayer=wms('inundacao',.55); riskLayer=wms('risco',.8);
+  radarLayer=L.layerGroup().addTo(map);
+  rdCtl=L.control({position:'bottomleft'});
+  rdCtl.onAdd=()=>{ const d=L.DomUtil.create('div','rd-bar'); d.innerHTML='<button id="rdPlay" title="Animar / pausar">'+(RADAR.play?'⏸':'▶')+'</button><input id="rdRange" type="range" min="0" max="0" step="1" value="0" aria-label="Quadro do radar"><span>Radar <b id="rdTime">carregando…</b></span><span class="rd-scale" title="intensidade da chuva"></span><small class="muted">fraca → forte</small>';
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    d.querySelector('#rdPlay').onclick=()=>{ RADAR.play=!RADAR.play; d.querySelector('#rdPlay').textContent=RADAR.play?'⏸':'▶'; };
+    d.querySelector('#rdRange').oninput=ev=>{ RADAR.play=false; d.querySelector('#rdPlay').textContent='▶'; mostrarQuadro(+ev.target.value); };
+    return d; };
+  rdCtl.addTo(map);
+  map.on('overlayadd overlayremove',syncCamadas);
+  map.on('click',consultarAreas);
+  document.getElementById('mapTg').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
+    const l={radar:radarLayer,flood:floodLayer,risk:riskLayer}[b.dataset.l]; map.hasLayer(l)?map.removeLayer(l):map.addLayer(l); syncCamadas(); });
+  carregarRadar(); setInterval(tickRadar,700);
+}
+function syncCamadas(){
+  const on={radar:map.hasLayer(radarLayer),flood:map.hasLayer(floodLayer),risk:map.hasLayer(riskLayer)};
+  mapTg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',on[b.dataset.l]));
+  rdCtl.getContainer().style.display=on.radar?'':'none';
+  if(on.radar&&Date.now()-RADAR.carregado>10*60e3) carregarRadar();
+  const leg=(l,t)=>l.map(([n,img])=>`<span><img class="lg-img" alt="" src="data:image/png;base64,${img}">${t} ${n.toLowerCase()}</span>`).join('');
+  legendSgb.style.display=on.flood||on.risk?'':'none';
+  legendSgb.innerHTML=(on.flood?leg(LEG_INUND,'Suscetibilidade'):'')+(on.risk?leg(LEG_RISCO,'Risco'):'')+'<span>Fonte: Serviço Geológico do Brasil. Toque no mapa para ver os detalhes do local. Itajaí ainda não tem carta de suscetibilidade publicada.</span>';
+}
+async function carregarRadar(){
+  try{ const r=await fetch('https://api.rainviewer.com/public/weather-maps.json',{cache:'no-store'}); if(!r.ok) throw new Error(r.status); const j=await r.json();
+    RADAR.host=j.host; RADAR.frames=j.radar?.past||[]; RADAR.carregado=Date.now();
+    const vivos=new Set(RADAR.frames.map(f=>f.path)); for(const p in RADAR.layers) if(!vivos.has(p)){ radarLayer.removeLayer(RADAR.layers[p]); delete RADAR.layers[p]; }
+    const rg=document.getElementById('rdRange'); if(rg) rg.max=Math.max(0,RADAR.frames.length-1);
+    mostrarQuadro(RADAR.frames.length-1);
+  }catch(e){ const t=document.getElementById('rdTime'); if(t) t.textContent='indisponível agora'; console.warn('radar',e); }
+}
+function camadaQuadro(f){ return RADAR.layers[f.path]||(RADAR.layers[f.path]=L.tileLayer(`${RADAR.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,{pane:'radar',opacity:0,maxNativeZoom:7,maxZoom:19,attribution:'Radar: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a>'}).addTo(radarLayer)); }
+function mostrarQuadro(i){
+  const f=RADAR.frames[i]; if(!f) return; RADAR.i=i;
+  camadaQuadro(f); const prox=RADAR.frames[(i+1)%RADAR.frames.length]; if(prox) camadaQuadro(prox);   // já baixa o próximo quadro
+  for(const p in RADAR.layers) RADAR.layers[p].setOpacity(p===f.path?.72:0);
+  const rg=document.getElementById('rdRange'), tt=document.getElementById('rdTime'); if(rg) rg.value=i;
+  if(tt){ const t=new Date(f.time*1000), m=Math.round((Date.now()-t)/60e3); tt.textContent=`${hm(t)} · ${m<=12?'mais recente':'há '+m+' min'}`; }
+}
+function tickRadar(){
+  if(!map.hasLayer(radarLayer)||!RADAR.play||RADAR.frames.length<2||document.hidden) return;
+  if(RADAR.i===RADAR.frames.length-1&&RADAR.hold++<3) return;   // para um pouco no quadro mais recente
+  RADAR.hold=0; mostrarQuadro((RADAR.i+1)%RADAR.frames.length);
+}
+// clique no mapa: o que o SGB diz sobre aquele ponto
+async function consultarAreas(ev){
+  const qf=map.hasLayer(floodLayer), qr=map.hasLayer(riskLayer); if(!qf&&!qr) return;
+  const q=svc=>fetch(`${SGB}rest/services/gestaoterritorial/${svc}/FeatureServer/0/query?geometry=${ev.latlng.lng},${ev.latlng.lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json`).then(r=>r.json()).then(j=>j.features||[]).catch(()=>[]);
+  const pop=L.popup().setLatLng(ev.latlng).setContent('<span class="muted">Consultando o Serviço Geológico do Brasil…</span>').openOn(map);
+  const [fi,fr]=await Promise.all([qf?q('inundacao'):[],qr?q('risco'):[]]);
+  const ordem={'Alta':0,'Média':1,'Baixa':2}, a=fi.map(f=>f.attributes).sort((x,y)=>(ordem[x.classe]??9)-(ordem[y.classe]??9))[0];
+  let h='';
+  if(qf) h+=a?`<b>Suscetibilidade ${a.classe.toLowerCase()} a inundação</b><br><span class="muted">carta de suscetibilidade do SGB · ${a.municipio}${a.execucao?' · '+a.execucao:''}</span>`:'<b>Fora das áreas mapeadas como suscetíveis</b><br><span class="muted">ou município sem carta publicada (como Itajaí)</span>';
+  for(const f of fr.slice(0,2)){ const r=f.attributes; h+=`${h?'<hr style="border-color:#24324d">':''}<b>Setor de risco ${(r.grau_risco||'').toLowerCase()}</b> · ${[r.tipolo_g1,r.tipolo_g2].filter(x=>x&&x.trim()).join(', ')}<br>${r.local||''}<br><span class="muted">${r.num_pess?r.num_pess+' pessoas · ':''}mapeado em ${(r.data_setor||'').split('-').reverse().join('/')} (${r.orgao_exec||'SGB'})</span>`; }
+  if(qr&&!fr.length) h+=`${h?'<hr style="border-color:#24324d">':''}<span class="muted">Nenhum setor de risco mapeado neste ponto.</span>`;
+  pop.setContent(h+'<br><span class="muted small">Mapeamento de referência, não mostra a cheia de agora.</span>');
 }
 
 /* ============================ BACIA EM 3D (opcional) ============================ */
@@ -647,6 +632,8 @@ function tween(el,to,render,ms=900){
   cancelAnimationFrame(el._raf); const t0=performance.now();
   const step=t=>{ const k=Math.min(1,(t-t0)/ms), e=1-Math.pow(1-k,3); el.textContent=render(to.map((v,i)=>from[i]+(v-from[i])*e)); if(k<1) el._raf=requestAnimationFrame(step); };
   el._raf=requestAnimationFrame(step);
+  // garante o valor final mesmo se o navegador pausar a animação (aba em segundo plano)
+  clearTimeout(el._to); el._to=setTimeout(()=>{ cancelAnimationFrame(el._raf); el.textContent=render(to); },ms+150);
 }
 function setKpi(v,sub,tag,val,txt,c){ tween(v,[val],a=>fmt(a[0])+' m'); sub.textContent=txt; const st=statusC(c,val); tag.className='tag bg-'+st; tag.textContent=ST_LABEL[st];
   const card=tag.closest('.card'); card.classList.remove('pulse-warn','pulse-alert','pulse-crit'); if(st==='warn'||st==='alert'||st==='crit') card.classList.add('pulse-'+st); }
@@ -702,6 +689,85 @@ function renderTravel(){
   travel.innerHTML=h;
   travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Antes disso, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
+/* ============================ ACERTO DA PREVISÃO ============================ */
+function renderAcerto(){
+  const A=LIVE?.acerto;
+  if(!A||!A.desde){ acerto.innerHTML='<p class="muted">O coletor ainda não guardou nenhuma previsão. A primeira avaliação aparece 6 h depois da primeira previsão guardada.</p>'; return; }
+  const LEADS=[6,12,24,48];
+  const cell=r=>!r||!r.n?'<td class="muted">aguardando</td>':`<td><b class="${r.mae<=15?'st-ok':r.mae<=40?'st-warn':'st-alert'}">± ${r.mae} cm</b> <span class="muted small" title="viés: + previsão acima do medido, − abaixo">${r.vies>0?'+':''}${r.vies} · ${r.n} prev.</span></td>`;
+  let t='<table><tr><th>Ponto</th>'+LEADS.map(l=>`<th>${l} h antes</th>`).join('')+'</tr>';
+  for(const s of CH){ const r=A.porEstacao?.[s.id]; t+=`<tr><td><b>${s.nome}</b></td>${LEADS.map(l=>cell(r?.[l])).join('')}</tr>`; }
+  t+='</table>';
+  // cheias: agrupa as antecedências do mesmo pico
+  const g={}; for(const e of A.eventos||[]) (g[e.est+e.pico]??={est:e.est,pico:e.pico,medido:e.medido,subida:e.subida,a:[]}).a.push(e);
+  const evs=Object.values(g).sort((x,y)=>x.pico<y.pico?1:-1).slice(0,6);
+  const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+  const ev=evs.length?evs.map(x=>`<div class="ac-ev"><div class="t"><b>${byId(x.est)?.nome||x.est}</b><span class="muted small">pico em ${fmtDH(x.pico)} · medido <b style="color:var(--txt)">${fmt(x.medido)} m</b> (subiu ${fmt(x.subida,1)} m)</span></div>
+      ${x.a.sort((p,q)=>q.antecedencia-p.antecedencia).map(p=>`<div class="ln">Previsto ${p.antecedencia} h antes: <b style="color:var(--txt)">${fmt(p.previsto)} m</b> · erro <b class="${Math.abs(p.erroCm)<=20?'st-ok':Math.abs(p.erroCm)<=50?'st-warn':'st-alert'}">${sg(p.erroCm)} cm</b> · ${p.erroH===0?'na hora certa':Math.abs(p.erroH)+' h '+(p.erroH<0?'adiantado':'atrasado')}</div>`).join('')}</div>`).join('')
+    :'<p class="muted small">Nenhuma cheia desde que o coletor começou a guardar previsões. Quando o rio subir 0,5 m ou mais, o pico previsto 6, 12 e 24 h antes vai aparecer aqui, comparado com o medido.</p>';
+  acerto.innerHTML=`<div class="ac-grid"><div><div class="scroll">${t}</div>
+    <p class="muted small" style="margin:8px 0 0">Erro médio dos últimos 14 dias, em centímetros: quanto a previsão feita 6, 12, 24 ou 48 h antes errou o nível que o sensor mediu. O número menor é o viés: + a previsão ficou acima do medido, − ficou abaixo.
+    Previsões guardadas desde ${fmtDH(A.desde)} (${A.previsoes}).</p></div>
+    <div><h2 style="margin-bottom:8px">Cheias: pico previsto × medido</h2>${ev}</div></div>`;
+}
+
+/* ============================ CHEIAS HISTÓRICAS ============================ */
+// picos de régua das grandes enchentes (AlertaBlu, Defesa Civil e imprensa)
+const CHEIAS={
+  'DCSC-00019':{nome:'Brusque · Itajaí-Mirim',ev:[['ago/1984',10.30],['set/2011',10.03]]},
+  'PADKND':{nome:'Blumenau · Itajaí-Açu',ev:[['jul/1983',15.34],['ago/1984',15.46],['nov/2008',11.52],['set/2011',12.60],['out/2023',10.76]]},
+  'DCSC-00013':{nome:'Rio do Sul · Itajaí-Açu',ev:[['out/2023',11.86],['nov/2023',13.04]]},
+};
+function barrasHist(id){
+  const H=CHEIAS[id], e=sensor(id); if(!H) return '';
+  const mx=Math.max(...H.ev.map(x=>x[1]),e?.nivel||0), maior=H.ev.reduce((a,b)=>b[1]>a[1]?b:a);
+  const row=(l,v,now)=>`<div class="hb${now?' now':''}"><span>${l}</span><span class="tr"><i style="width:${Math.max(1,v/mx*100).toFixed(1)}%"></i></span><span class="v">${fmt(v)} m</span></div>`;
+  return (e?row('Agora',e.nivel,true):'')+H.ev.map(([l,v])=>row(l,v)).join('')+
+    (e?`<p class="muted small" style="margin:4px 0 0">Agora está <b style="color:var(--txt)">${fmt(maior[1]-e.nivel)} m abaixo</b> da cheia de ${maior[0]}, a maior desta lista.</p>`:'');
+}
+function renderHist(){
+  hist.innerHTML=Object.entries(CHEIAS).map(([id,H])=>`<div><h4><span>${H.nome}</span>${sensor(id)?`<a href="#" class="small" onclick="openFicha('${id}');return false">ficha →</a>`:''}</h4>${barrasHist(id)}</div>`).join('');
+}
+
+/* ============================ SAÚDE DOS DADOS ============================ */
+const idade=min=>min<60?Math.round(min)+' min':min<48*60?Math.round(min/60)+' h':Math.round(min/1440)+' dias';
+function saude(e){
+  const age=(Date.now()-Date.parse(e.hora))/60e3, s24=(e.serie||[]).filter(p=>p[1]!=null&&Date.parse(p[0])>Date.now()-24*3600e3);
+  const comp=Math.min(100,Math.round(s24.length/96*100)), avisos=[]; let nv='ok';
+  if(age>180){ avisos.push('sem leitura há '+idade(age)); nv='crit'; } else if(age>60){ avisos.push('leitura atrasada '+idade(age)); nv='warn'; }
+  const u12=serieDesde(e,12).map(p=>p[1]);
+  if(u12.length>=24&&Math.max(...u12)-Math.min(...u12)<0.001){ avisos.push('valor parado há 12 h (sensor travado?)'); if(nv==='ok') nv='warn'; }
+  for(let i=1;i<s24.length;i++){ const d=Math.abs(s24[i][1]-s24[i-1][1]), dt=(Date.parse(s24[i][0])-Date.parse(s24[i-1][0]))/60e3;
+    if(d>1&&dt<=30){ avisos.push(`salto suspeito de ${fmt(d)} m em ${fmtDH(s24[i][0])}`); if(nv==='ok') nv='warn'; break; } }
+  if(comp<60&&age<=60){ avisos.push(`só ${comp}% das leituras em 24 h`); if(nv==='ok') nv='warn'; }
+  return {age,comp,avisos,nv};
+}
+function renderSaude(){
+  const F=LIVE?.fontes||{}, cor={ok:'#22c55e',warn:'#eab308',crit:'#ef4444'};
+  saudeFontes.innerHTML=Object.keys(F).length?Object.entries(F).map(([n,f])=>{ const m=f.ok?(Date.now()-Date.parse(f.ok))/60e3:null, st=f.erro?'crit':m!=null&&m>40?'warn':'ok';
+    return `<div class="src-row"><span class="dot" style="background:${cor[st]}"></span><span style="flex:1">${n}</span><span class="muted small">${f.erro?`<span class="er">falhando desde ${fmtDH(f.falhaDesde)}</span>${f.ok?' · último ok '+fmtDH(f.ok):''}`:'ok · '+(m<1?'agora':'há '+idade(m))}</span></div>`; }).join('')
+    :'<p class="muted small">O coletor ainda não informou o estado das fontes.</p>';
+  if(!LIVE){ tblSaude.innerHTML=''; saudeRes.textContent='coletor offline'; return; }
+  const lst=[...LIVE.estacoes].sort((a,b)=>(ST_ORDER.indexOf(a.id)+1||99)-(ST_ORDER.indexOf(b.id)+1||99)).map(e=>({e,h:saude(e)}));
+  const ok=lst.filter(x=>x.h.nv==='ok').length;
+  saudeRes.textContent=`${ok} de ${lst.length} sensores sem problemas`;
+  tblSaude.innerHTML='<tr><th>Sensor</th><th>Última leitura</th><th>Leituras 24 h</th><th>Observação</th></tr>'+lst.map(({e,h})=>
+    `<tr><td><span class="dot" style="background:${cor[h.nv]}"></span>${e.nome.replace(/\s*\((SDC-SC|rede DCSC|AlertaBlu)\)/,'').replace(/^Rio /,'')}</td><td class="${h.age>60?'st-warn':'muted'}">há ${idade(h.age)}</td>
+      <td><span class="cmp"><i style="width:${h.comp}%;background:${h.comp<60?'var(--warn)':'var(--ok)'}"></i></span><span class="muted small">${h.comp}%</span></td><td class="small ${h.avisos.length?'st-warn':'muted'}">${h.avisos.join(' · ')||'ok'}</td></tr>`).join('');
+}
+
+/* ============================ DADOS ABERTOS ============================ */
+let abertosCarregado=0;
+async function loadAbertos(){
+  if(Date.now()-abertosCarregado<30*60e3) return;
+  try{ const r=await fetch('dados/abertos/estacoes.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error(r.status); const j=await r.json(); abertosCarregado=Date.now();
+    const d=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    tblAbertos.innerHTML='<tr><th>Código</th><th>Estação</th><th>Rio</th><th>Leituras</th><th>Período</th><th>Baixar</th></tr>'+j.estacoes.map(e=>
+      `<tr><td><b>${e.id}</b></td><td>${e.nome}</td><td class="muted">${e.rio}</td><td>${e.leituras.toLocaleString('pt-BR')}</td><td class="muted">${d(e.desde)} a ${d(e.ate)}</td>
+        <td><a href="dados/abertos/${e.csv}" download>CSV</a> · <a href="dados/abertos/${e.json}" target="_blank">JSON</a></td></tr>`).join('');
+  }catch(e){ tblAbertos.innerHTML='<tr><td class="muted">Os arquivos abertos ainda não foram gerados (aparecem depois da próxima coleta).</td></tr>'; }
+}
+
 /* ============================ CARDS E FICHA DAS ESTAÇÕES ============================ */
 const ST_ORDER=['DCSC-00024','DCSC-00018','DCSC-00029','DCSC-00019','DC10','DC05','DC03','DC06','DC04', ...ACU_IDS, 'DC07','DC09','DC08'];
 const ST_LONG={ok:'Abaixo da atenção',warn:'Atenção',alert:'Alerta',crit:'Emergência',na:'Sem cota oficial'};
@@ -748,7 +814,8 @@ function renderCards(){
       <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas estimadas">*</span>':''}</span>
       <span class="nums"><span><small>Nível</small><b>${fmt(e.nivel)}<span>m</span></b>${tr?`<span class="trend ${tr[1]}" title="${tr[2]}">${tr[0]}</span>`:''}</span>
         <span><small>Chuva 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
-      <span class="when ${age>60?'late':''}">${fmtDH(e.hora)}${age>60?` · leitura atrasada (${Math.round(age/60)} h)`:''}</span>
+      <span class="when ${age>60?'late':''}">${fmtDH(e.hora)}${age>60?` · leitura atrasada (${idade(age)})`:''}</span>
+      ${(()=>{ const a=saude(e).avisos.filter(x=>!/atrasada|sem leitura/.test(x)); return a.length?`<span class="hl">⚠ ${a[0]}</span>`:''; })()}
       ${spark(e,col)}
       <span class="ft"><span>${fonteCurta(e)}</span><span>Nível · últimas 12 h</span></span></button>`; }).join('')||'<p class="muted">Nenhuma estação neste grupo.</p>';
 }
@@ -781,6 +848,7 @@ function renderFicha(){
       ${g?`<div class="cols">${B.map(([l,v])=>`<div class="col"><small>${l}</small><div class="bar ${v==null?'nd':''}">${v==null?'':`<i style="height:${Math.max(2,v/mx*100)}%"></i>`}</div><b>${v==null?'—':fmt(v,1)} <span class="muted small">mm</span></b></div>`).join('')}</div>
         <p class="muted small" style="margin:10px 0 0">Pluviômetro: ${gi.how} · ${g.fonte}. Os acumulados se sobrepõem: o de 24 h já inclui a última hora, por isso não se somam.</p>`
       :'<p class="muted small">Não há pluviômetro com leitura recente perto desta estação.</p>'}</div>
+    ${CHEIAS[e.id]?`<div class="box"><h4>Comparação com cheias históricas</h4><div>${barrasHist(e.id)}</div></div>`:''}
     <div class="box"><h4>Cotas ${temCota?(e.cotasEstimadas?'estimadas':'oficiais'):''} de nível</h4>
       ${temCota?`<div class="cotas"><span class="st-warn">Atenção · <b>${fmt(c.att)} m</b></span><span class="st-alert">Alerta · <b>${fmt(c.alr)} m</b></span><span class="st-crit">Emergência · <b>${fmt(c.emg)} m</b></span></div>
         ${e.cotasEstimadas?'<p class="muted small" style="margin:8px 0 0">Estimadas a partir de registros de imprensa. Confirme com a Defesa Civil.</p>':''}`
@@ -859,7 +927,8 @@ let WET=null;
 function recompute(){ if(!rain) return;
   // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora
   WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
-  runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap(); }
+  runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
+  renderAcerto(); renderHist(); renderSaude(); loadAbertos(); }
 async function refreshAll(){
   lastUpd.textContent='carregando…';
   await loadLive();   // primeiro, porque a previsão salva pelo coletor vem junto
@@ -879,7 +948,16 @@ async function refreshAll(){
   if(matchMedia('(hover:hover)').matches) document.addEventListener('pointermove',e=>{ const c=e.target.closest&&e.target.closest('.card'); if(!c) return;
     const r=c.getBoundingClientRect(); c.style.setProperty('--mx',(e.clientX-r.left)+'px'); c.style.setProperty('--my',(e.clientY-r.top)+'px'); },{passive:true});
 })();
-initMap(); refreshAll(); setInterval(refreshAll,5*60e3);
+/* app instalável (PWA) e aviso de sem internet */
+let pedidoInstalar=null;
+addEventListener('beforeinstallprompt',ev=>{ ev.preventDefault(); pedidoInstalar=ev; bInstall.style.display='inline-block'; });
+addEventListener('appinstalled',()=>{ bInstall.style.display='none'; pedidoInstalar=null; });
+async function instalarApp(){ if(!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar=null; bInstall.style.display='none'; }
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
+function avisoRede(){ const off=!navigator.onLine; bannerNet.style.display=off?'block':'none';
+  if(off) bannerNet.innerHTML=`📴 <b>Sem internet.</b> Mostrando os últimos dados salvos neste aparelho${LIVE?.gerado?' (coleta de '+fmtDH(LIVE.gerado)+')':''}. Os números voltam a se atualizar quando a conexão voltar.`; }
+addEventListener('online',()=>{ avisoRede(); refreshAll(); }); addEventListener('offline',avisoRede);
+initMap(); refreshAll().then(avisoRede); setInterval(refreshAll,5*60e3);
 window.addEventListener('resize',()=>map.invalidateSize());
 </script>
 </body>
