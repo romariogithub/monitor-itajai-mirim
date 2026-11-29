@@ -204,6 +204,12 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .btn-em{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid #7f1d1d;background:#3b0d0d;color:#fecaca;text-decoration:none;font-size:13px;font-weight:600}
 .btn-em:hover{border-color:#ef4444;color:#fff}
 #bInstall{display:none}
+.menu{position:sticky;top:var(--hdrH,0px);z-index:990;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 22px;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.menu::-webkit-scrollbar{display:none}
+.menu a{flex:0 0 auto;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--mut);text-decoration:none;font-size:13px;white-space:nowrap}
+.menu a:hover{border-color:var(--acc);color:var(--txt)} .menu a.on{background:#0e4a6b;border-color:#1b6d99;color:#fff}
+[id^="sec-"]{scroll-margin-top:calc(var(--hdrH,0px) + 60px)}
+@media(max-width:700px){.menu{padding:8px 12px}.menu a{font-size:12.5px;padding:6px 10px}}
 .aviso-of{grid-column:span 12;border:1px solid var(--line);border-left:5px solid var(--c,#64748b);border-radius:10px;background:var(--panel);padding:10px 14px;font-size:13.5px;line-height:1.5}
 .aviso-of summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.aviso-of summary::-webkit-details-marker{display:none}
 .aviso-of .flag{padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;background:var(--c);color:#0b1220}
@@ -248,25 +254,28 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <a class="btn-em" href="emergencia.html">🚨 Emergência</a>
   </div>
 </header>
+<nav class="menu" id="menu" aria-label="Ir para a seção">
+  <a href="#sec-pontos">📍 Principais</a><a href="#sec-resumo">📊 Resumo</a><a href="#sec-mapa">🗺️ Mapa</a><a href="#sec-previsao">🔮 Previsão</a><a href="#sec-graficos">📈 Gráficos</a><a href="#sec-estacoes">📡 Estações</a><a href="#sec-cheias">🌊 Cheias</a><a href="#sec-chuva">🌧️ Chuva</a><a href="#sec-dados">💾 Dados</a><a href="#sec-sobre">ℹ️ Como funciona</a>
+</nav>
 
 <main>
   <div class="banner warn" id="bannerOff" style="display:none">⚠ <b>O coletor não está rodando</b>, então os níveis ao vivo não estão disponíveis. Abra um terminal nesta pasta e rode <code>node coletor.mjs</code>, depois acesse <b>http://localhost:8000</b>. Chuva prevista e maré continuam funcionando.</div>
   <div class="aviso-of" id="avisoOficial" style="display:none"></div>
-  <div class="banner info" id="bannerOn" style="display:none"></div>
+  <div class="banner erro" id="bannerAtraso" style="display:none"></div>
   <div class="banner off" id="bannerNet" style="display:none"></div>
 
-  <div class="card s12">
+  <div class="card s12" id="sec-pontos">
     <h2>Pontos principais <span class="note muted">de montante para jusante · nível nas últimas 24 h (linha cheia) e previsão para as próximas 24 h (tracejado) · toque no card para ver os detalhes</span></h2>
     <div class="pontos" id="pontos"><p class="muted">Carregando…</p></div>
   </div>
 
-  <div class="kpis">
+  <div class="kpis" id="sec-resumo">
     <div class="card kpi"><h2>Pico previsto · Canal retificado</h2><div class="kv"><div><div class="v" id="kPeak">—</div><div class="sub" id="kPeakSub">—</div></div><span class="tag bg-na" id="kPeakTag">—</span></div><div class="kch" id="kPeakCh"></div></div>
     <div class="card kpi"><h2>Chuva na bacia</h2><div class="v" id="kRain">—</div><div class="sub" id="kRainSub">medida nas últimas 72 h · prevista nas próximas 72 h</div><div class="kch" id="kRainCh"></div></div>
     <div class="card kpi"><h2>Maré · Foz</h2><div class="v" id="kTide">—</div><div class="sub" id="kTideSub">—</div><div class="kch" id="kTideCh"></div></div>
   </div>
 
-  <div class="card s8 nofx">
+  <div class="card s8 nofx" id="sec-mapa">
     <h2><span class="row" style="gap:12px">Mapa da bacia <span class="seg"><button id="b2d" class="on" onclick="setView3d(false)">Mapa</button><button id="b3d" onclick="setView3d(true)">Bacia em 3D</button></span></span> <span class="row note">
       <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
       <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
@@ -290,7 +299,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     </div>
   </div>
 
-  <div class="card s4">
+  <div class="card s4" id="sec-previsao">
     <h2>Previsão para o canal retificado</h2>
     <div id="eta"></div>
     <hr style="border-color:var(--line);margin:14px 0">
@@ -298,7 +307,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <div id="influ" class="small"></div>
   </div>
 
-  <div class="card s12">
+  <div class="card s12" id="sec-graficos">
     <h2>Itajaí-Mirim · nível medido (linha cheia) e modelo/previsão (tracejado) <span class="note muted">−72 h a +72 h · linha azul vertical = agora</span></h2>
     <div class="chart-box" style="height:360px"><canvas id="chLevels"></canvas></div>
   </div>
@@ -330,7 +339,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <p class="muted small" id="rainSrc" style="margin:8px 0 0"></p>
   </div>
 
-  <div class="card s12">
+  <div class="card s12" id="sec-estacoes">
     <h2>Estações ao vivo <span class="row note"><span class="chips" id="stFilter">
       <button data-f="all" class="on">Todas</button><button data-f="mirim">Itajaí-Mirim</button><button data-f="acu">Itajaí-Açu</button><button data-f="alto">Alto Vale</button><button data-f="outros">Afluentes</button><button data-f="barr">Barragens</button></span><button id="bProb" class="prob-tg" onclick="verProb=!verProb;renderCards()" style="display:none"></button></span></h2>
     <div id="probNota" class="banner erro" style="display:none;margin-bottom:10px"></div>
@@ -338,7 +347,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <details class="tbl-more"><summary>Ver todas em tabela</summary><div class="scroll"><table id="tblLive"></table></div></details>
   </div>
 
-  <div class="card s6">
+  <div class="card s6" id="sec-cheias">
     <h2>Comparação com cheias históricas <span class="note muted">nível de agora × picos das grandes enchentes</span></h2>
     <div id="hist" class="hist"></div>
     <p class="muted small" style="margin:12px 0 0">Picos de régua divulgados pelo AlertaBlu, pela Defesa Civil e pela imprensa (<a href="https://www.nsctotal.com.br/?p=6987171" target="_blank">NSC Total</a>, <a href="https://omunicipio.com.br/enchente-de-2011-impulsionou-evolucao-da-defesa-civil-de-brusque/" target="_blank">O Município</a>). Os sensores usam a mesma régua de referência, mas pode haver diferenças de alguns centímetros. Itajaí não aparece porque os sensores DC01–DC11 usam referência própria, diferente das marcas históricas.</p>
@@ -349,12 +358,12 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <details class="tbl-more" open><summary>Sensores</summary><div class="scroll"><table id="tblSaude"></table></div></details>
   </div>
 
-  <div class="card s12">
+  <div class="card s12" id="sec-chuva">
     <h2>Pluviômetros na bacia <span class="note muted">CEMADEN e Defesa Civil de SC · acumulados medidos</span></h2>
     <div class="scroll" style="max-height:360px"><table id="tblCem"></table></div>
   </div>
 
-  <div class="card s12">
+  <div class="card s12" id="sec-dados">
     <h2>Dados abertos <span class="note muted">baixe o histórico ou use os arquivos JSON em outros sistemas · horários em UTC</span></h2>
     <div class="row small" style="gap:6px 18px;margin-bottom:10px">
       <span>Agora: <a href="dados/resumo.json" target="_blank">resumo.json</a> <span class="muted">(níveis e situação, leve)</span></span>
@@ -367,7 +376,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <p class="muted small" style="margin:8px 0 0">Até 60 dias por sensor, com todas as leituras guardadas. Os dados são das fontes públicas citadas abaixo: ao usar, cite a fonte original. Atualizado a cada coleta.</p>
   </div>
 
-  <div class="card s12">
+  <div class="card s12" id="sec-sobre">
     <h2>Como funciona a previsão</h2>
     <ol class="muted" style="line-height:1.7;margin:0;padding-left:18px">
       <li><b>Chuva das últimas 72 h</b>: medida pelos pluviômetros da CEMADEN e da Defesa Civil de SC em cada sub-bacia. Onde não há pluviômetro ativo, usa o modelo meteorológico. <b>Chuva das próximas 96 h</b>: média de três modelos meteorológicos (ECMWF europeu, GFS americano e ICON alemão), obtidos pelo Open-Meteo. O "cenário mais chuvoso" usa, a cada hora, o modelo que prevê mais chuva. Se o Open-Meteo falhar, o portal usa a previsão do MET Norway como reserva e, em último caso, a última previsão salva.</li>
@@ -388,6 +397,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
       <li><b>Autoridade</b>: a Defesa Civil é a fonte oficial de alertas. Este portal é complementar. Emergência: <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</li>
     </ul>
   </div>
+  <div class="banner info" id="bannerOn" style="display:none"></div>
 </main>
 
 <div id="ficha" class="ficha" aria-hidden="true">
@@ -646,6 +656,8 @@ function renderHeader(){
   liveDot.style.background=!LIVE?'#a78bfa':g>30*60e3?'#eab308':'#22c55e';
   liveTxt.textContent=!LIVE?'coletor offline':`${nf}/${n} ao vivo · coleta ${hm(LIVE.gerado)}`;
   bannerOff.style.display=LIVE?'none':'block';
+  const atrasado=LIVE&&g>60*60e3; bannerAtraso.style.display=atrasado?'block':'none';
+  if(atrasado) bannerAtraso.innerHTML='⏱ <b>Dados atrasados:</b> a última coleta foi às '+hm(LIVE.gerado)+' (há '+idade(g/60e3)+'). Os números abaixo podem não ser os de agora. A coleta automática costuma voltar sozinha; em caso de dúvida, veja o portal da Defesa Civil ou ligue 199.';
   if(LIVE){ const nc=(LIVE.chuva||[]).filter(g=>gaugeHourly(g)).length;
     bannerOn.style.display='block';
     bannerOn.innerHTML=`● <b>Dados ao vivo:</b> ${nf} sensores de nível em toda a bacia do Itajaí (${(()=>{ const c={}; for(const e of LIVE.estacoes) c[fonteCurta(e)]=(c[fonteCurta(e)]||0)+1; return Object.entries(c).map(([f,n])=>`${f}: ${n}`).join(' · '); })()}) e ${nc} pluviômetros (CEMADEN e Defesa Civil de SC). `+
@@ -961,7 +973,9 @@ function renderHist(){
 /* ============================ SAÚDE DOS DADOS ============================ */
 const idade=min=>min<60?Math.round(min)+' min':min<48*60?Math.round(min/60)+' h':Math.round(min/1440)+' dias';
 function saude(e){
-  const age=(Date.now()-Date.parse(e.hora))/60e3, s24=(e.serie||[]).filter(p=>p[1]!=null&&Date.parse(p[0])>Date.now()-24*3600e3);
+  // atraso medido em relação à hora da coleta: se a coleta inteira atrasar, isso aparece no cabeçalho, não como defeito de cada sensor
+  const ref=LIVE?.gerado?Math.min(Date.now(),Date.parse(LIVE.gerado)):Date.now();
+  const age=(ref-Date.parse(e.hora))/60e3, s24=(e.serie||[]).filter(p=>p[1]!=null&&Date.parse(p[0])>ref-24*3600e3);
   const comp=Math.min(100,Math.round(s24.length/96*100)), avisos=[]; let nv='ok';
   const q=e.qualidade||{};
   if(q.atualInvalida){ avisos.push(`a leitura de agora (${fmt(q.nivelBruto)} m) é erro do sensor; mostrando a última válida`); nv='crit'; }
@@ -1175,6 +1189,27 @@ function recompute(){ if(!rain) return;
   WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
   runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
   renderAviso(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
+// ---------- menu de seções ----------
+// No computador o cabeçalho fica preso no topo e o menu logo abaixo dele; no celular o cabeçalho rola e o menu fica no topo.
+(function(){
+  const menu=document.getElementById('menu'), hdr=document.querySelector('header'), links=[...menu.querySelectorAll('a')];
+  const ajusta=()=>document.documentElement.style.setProperty('--hdrH',(getComputedStyle(hdr).position==='sticky'?hdr.offsetHeight:0)+'px');
+  ajusta(); addEventListener('resize',ajusta); if(window.ResizeObserver) new ResizeObserver(ajusta).observe(hdr);
+  const suave=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let clicado=0, secClicada=null;
+  const marca=a=>{ links.forEach(l=>l.classList.toggle('on',l===a)); if(a) a.scrollIntoView({block:'nearest',inline:'center',behavior:suave?'smooth':'auto'}); };
+  links.forEach(a=>a.addEventListener('click',ev=>{ ev.preventDefault(); const alvo=document.querySelector(a.getAttribute('href')); if(!alvo) return;
+    clicado=Date.now(); secClicada=alvo; marca(a); alvo.scrollIntoView({behavior:suave?'smooth':'auto',block:'start'}); history.replaceState(null,'',a.getAttribute('href')); }));
+  // destaca a seção que está na tela enquanto a pessoa rola
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const atual=()=>{ if(Date.now()-clicado<900) return; const lim=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH'))||0)+80;
+    let sel=null, mt=-Infinity; for(const sc of secs){ const tp=sc.getBoundingClientRect().top; if(tp<=lim&&tp>mt){ mt=tp; sel=sc; } }
+    // seções lado a lado (ex.: Mapa e Previsão) têm o mesmo topo: mantém a que a pessoa tocou enquanto ela estiver no alto da tela
+    if(secClicada){ const tp=secClicada.getBoundingClientRect().top; if(tp<=lim&&tp>=mt-2) sel=secClicada; else secClicada=null; }
+    if(innerHeight+scrollY>=document.documentElement.scrollHeight-4) sel=secs.at(-1);
+    marca(sel?links[secs.indexOf(sel)]:null); };
+  let t=null; addEventListener('scroll',()=>{ if(t) return; t=requestAnimationFrame(()=>{ t=null; atual(); }); },{passive:true});
+})();
 async function refreshAll(){
   lastUpd.textContent='carregando…';
   await loadLive();   // primeiro, porque a previsão salva pelo coletor vem junto
