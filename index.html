@@ -880,13 +880,13 @@ function renderTravel(){
   CH.forEach((s,k)=>{
     const f=stats(s), st=statusC(f.c,f.now);
     if(k>0){ const li=lagInfo(s); tot+=li.h;
-      const badge=li.src==='medido'?`<span class="tag bg-ok">medido em ${li.n} cheias</span>`:li.src==='parcial'?`<span class="tag bg-warn">1 cheia medida</span>`:`<span class="tag bg-na">referência</span>`;
-      const det=li.p?.eventos?.length?li.p.eventos.map(e=>`${fmtD(e.pico)}: ${e.horas} h (+${fmt(e.subidaMontante,1)} m)`).join(' · '):'aguardando a próxima cheia';
+      const badge=li.src==='medido'?`<span class="tag bg-ok">medido em ${li.n} cheias</span>`:li.src==='parcial'?`<span class="tag bg-warn">1 cheia medida</span>`:li.src==='acervo'?`<span class="tag bg-ok" title="${li.longo.nome}: mediana de ${li.longo.mediana} h em ${li.n} cheias passadas">acervo: ${li.n} cheias</span>`:`<span class="tag bg-na">referência</span>`;
+      const det=li.p?.eventos?.length?li.p.eventos.map(e=>`${fmtD(e.pico)}: ${e.horas} h (+${fmt(e.subidaMontante,1)} m)`).join(' · '):li.src==='acervo'?`${li.longo.nome}: ${li.longo.mediana} h (mediana de ${li.n} cheias passadas), repartido entre os trechos`:'aguardando a próxima cheia';
       h+=`<div class="tv-hop"><div class="tv-line"></div><div class="tv-h" data-num="${li.h}">${li.h} h</div>${badge}<div class="muted small tv-det" title="${det}">${det}</div></div>`; }
     h+=`<div class="tv-node"><span class="tv-dot" style="background:${ST_COLOR[st]};box-shadow:0 0 0 4px ${ST_COLOR[st]}33"></span><b>${s.nome.replace('Itajaí · ','')}</b><span class="muted small">${fmt(f.now)} m</span></div>`;
   });
   travel.innerHTML=h;
-  travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Antes disso, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
+  travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Trechos ainda sem 2 cheias medidas usam o acervo de cheias passadas (ANA, SEMASA e Defesa Civil de SC): o tempo total medido de Brusque ou de Vidal Ramos até o canal é repartido entre eles. Sem acervo, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
 /* ============================ ACERTO DA PREVISÃO ============================ */
 function renderAcerto(){

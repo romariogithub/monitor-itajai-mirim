@@ -263,6 +263,8 @@ const TRECHOS = [
   ['IC', 'DC10', 'DC03', 0.4, true],               // Limoeiro → canal retificado
 ];
 const PROP = path.join(DADOS, 'propagacao.json');
+// cheias passadas medidas em fontes públicas (ANA, SEMASA, Defesa Civil de SC): ver acervo-cheias.mjs
+const ACERVO = path.join(DIR, 'acervo-cheias.json');
 function porHora(h) {
   const m = new Map();
   for (const [t, val] of h || []) { if (val == null) continue; const k = Math.floor(Date.parse(t) / 3600e3); const a = m.get(k) || [0, 0]; a[0] += val; a[1]++; m.set(k, a); }
@@ -288,6 +290,7 @@ function picos(up, minSubida) {
 }
 async function calcularPropagacao(historicos) {
   let salvo = {}; try { salvo = JSON.parse(await fs.readFile(PROP, 'utf8')); } catch {}
+  let acervo = {}; try { acervo = JSON.parse(await fs.readFile(ACERVO, 'utf8')).trechos || {}; } catch {}
   const res = {};
   for (const [id, de, para, minSubida, mare] of TRECHOS) {
     const ev = new Map((salvo[id] || []).map(e => [e.pico, e]));
@@ -301,11 +304,17 @@ async function calcularPropagacao(historicos) {
       const pico = new Date(p.t * 3600e3).toISOString();
       ev.set(pico, { pico, horas: best.j - p.t, subidaMontante: +p.subida.toFixed(2), subidaJusante: +(best.v - min).toFixed(2) });
     }
+    // soma as cheias do acervo que ainda não estão na lista (a mesma cheia pode aparecer com poucas horas de diferença)
+    for (const e of acervo[id]?.eventos || [])
+      if (![...ev.keys()].some(k => Math.abs(Date.parse(k) - Date.parse(e.pico)) <= 12 * 3600e3)) ev.set(e.pico, e);
     const lista = [...ev.values()].sort((a, b) => a.pico < b.pico ? -1 : 1);
     salvo[id] = lista;
     const hs = lista.map(e => e.horas).sort((a, b) => a - b);
     res[id] = { de, para, eventos: lista.slice(-10), n: hs.length, mediana: hs.length ? hs[Math.floor((hs.length - 1) / 2)] : null };
   }
+  // trechos longos do acervo (ex.: Brusque → canal): o modelo usa para ajustar os trechos sem cheia medida
+  for (const [id, t] of Object.entries(acervo)) if (id.includes('>'))
+    res[id] = { de: t.de, para: t.para, nome: t.nome, trechos: t.trechos, eventos: t.eventos.slice(-10), n: t.n, mediana: t.mediana };
   await fs.writeFile(PROP, JSON.stringify(salvo));
   return res;
 }

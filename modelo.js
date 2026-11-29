@@ -149,10 +149,21 @@ function obsNow(s){
   return null;
 }
 // tempo de deslocamento: usa o medido nas cheias registradas (2+ cheias = mediana; 1 cheia = média com o valor de referência)
-function lagInfo(s){ const p=LIVE?.propagacao?.[s.id];
+function lagBase(s){ const p=LIVE?.propagacao?.[s.id];
   if(p&&p.n>=2) return {h:p.mediana,src:'medido',n:p.n,p};
   if(p&&p.n===1) return {h:Math.round((s.lag+p.mediana)/2),src:'parcial',n:1,p};
   return {h:s.lag,src:'referência',n:0,p}; }
+// Trechos sem 2 cheias medidas usam o acervo de cheias passadas: o tempo total medido num trecho longo
+// (Brusque → canal ou Vidal Ramos → canal), menos os trechos já medidos, é repartido na proporção dos valores de referência.
+const LAG_LONGOS=['BQ>IC','VR>IC'];   // do mais curto ao mais longo
+function lagInfo(s){ const b=lagBase(s); if(b.src==='medido') return b;
+  for(const k of LAG_LONGOS){ const c=LIVE?.propagacao?.[k]; if(!c||c.n<2||c.mediana==null||!c.trechos?.includes(s.id)) continue;
+    const hops=c.trechos.map(byId).filter(Boolean), base=hops.map(lagBase);
+    const fixo=sum(base.filter(x=>x.src==='medido').map(x=>x.h)), ref=sum(hops.filter((x,i)=>base[i].src!=='medido').map(x=>x.lag));
+    if(!ref||c.mediana<=fixo) continue;
+    const f=Math.min(2.5,Math.max(0.4,(c.mediana-fixo)/ref));
+    return {h:Math.max(1,Math.round(s.lag*f)),src:'acervo',n:c.n,p:b.p,longo:c}; }
+  return b; }
 function runModel(){
   const n=rain.times.length,i0=rain.i0; model={}; const Q={};
   for(const s of CH) s._lag=s.up?lagInfo(s).h:0;

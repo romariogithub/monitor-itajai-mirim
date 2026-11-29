@@ -13,6 +13,7 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Chuva medida | CEMADEN e Defesa Civil de SC |
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
 | Maré modelada | Open-Meteo Marine |
+| Cheias passadas (acervo) | ANA / EPAGRI (Salseiro), SEMASA (captação), Defesa Civil de SC |
 | Turbidez, cloreto e nível da água bruta na captação | SEMASA Itajaí (semasaitajai.com.br, página "Água bruta") |
 | Previsão do tempo por ponto | Open-Meteo |
 | Radar de chuva (últimas 2 h) | RainViewer |
@@ -25,6 +26,14 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 O GitHub Actions (`.github/workflows/coletar.yml`) roda `node coletor.mjs --uma-vez` a cada 15 minutos. O histórico dos sensores (até 60 dias) fica no ramo `dados`, e o site é publicado no GitHub Pages. Cada execução agenda a próxima, porque o cron do GitHub é pouco confiável.
 
 As cheias encontradas no histórico ficam guardadas em `dados/propagacao.json`, que não expira. Esse arquivo registra quantas horas o pico leva de um ponto ao próximo, e a previsão usa esses tempos medidos.
+
+Para não depender só das cheias que acontecerem daqui em diante, `node acervo-cheias.mjs` monta um acervo de cheias passadas (`acervo-cheias.json`) a partir destas fontes:
+
+- ANA: estação Salseiro, em Vidal Ramos, operada pela EPAGRI, com nível desde 2011;
+- SEMASA: nível na captação do canal retificado, de hora em hora desde nov/2022;
+- Defesa Civil de SC: últimos 90 dias.
+
+O coletor soma essas cheias às que ele mede. Nos trechos que ainda não têm cheias suficientes, o modelo usa o tempo total medido de Brusque ou de Vidal Ramos até o canal e reparte esse tempo entre os trechos. Rode o script de novo de tempos em tempos para incluir as cheias novas.
 
 O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em `dados/previsoes.json`. Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em `dados/acerto.json`, que não expira.
 
