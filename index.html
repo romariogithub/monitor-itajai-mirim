@@ -205,12 +205,6 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .btn-em:hover{border-color:#ef4444;color:#fff}
 #bInstall{display:none}
 .banner.off{background:#2a1f05;border:1px solid #806014;color:#fde68a}
-/* acerto da previsão */
-.ac-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
-@media(max-width:1100px){.ac-grid{grid-template-columns:minmax(0,1fr)}}
-.ac-ev{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:var(--bg)}
-.ac-ev .t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.ac-ev .ln{font-size:12.5px;color:var(--mut);margin-top:3px}
 /* cheias históricas */
 .hist{display:grid;gap:14px}
 .hist h4{margin:0 0 6px;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -306,11 +300,6 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Tempo de deslocamento da cheia <span class="note muted">quanto o pico leva para chegar de um ponto ao próximo · medido nas cheias registradas pelos sensores</span></h2>
     <div id="travel" class="travel"></div>
     <p class="muted small" id="travelNote" style="margin:10px 0 0"></p>
-  </div>
-
-  <div class="card s12">
-    <h2><span class="row" style="gap:12px">Acerto da previsão <span class="seg" id="acSeg"><button data-m="vivo" onclick="acModo='vivo';renderAcerto()">Ao vivo</button><button data-m="teste" onclick="acModo='teste';renderAcerto()">Teste em 90 dias</button></span></span> <span class="note muted" id="acNota"></span></h2>
-    <div id="acerto"></div>
   </div>
 
   <div class="card s6">
@@ -800,7 +789,7 @@ function renderPontos(){
       <span class="stt"><i></i>${ST_LONG[st]}${tag}</span>
       <span class="when ${age>60?'late':''}">${e?fmtDH(e.hora):'sem sensor'}${est?' · nível estimado pelo modelo':age>60?` · leitura atrasada (${idade(age)})`:''}</span>
       ${miniGraf({W:240,H:84,x0:-24,x1:24,med,prev,refs:refsCotas(c),col,id:'gpt'+k,rot:['−24 h','agora','+24 h'],aria:'Nível de '+p.nome+': últimas 24 h e previsão das próximas 24 h'})}
-      <span class="fc">${fc}</span>
+      <span class="fc">${fc}${p.id&&precisao(p.id)?'<br>'+precTxt(p.id):''}</span>
       ${wxDias(k)}</button>`;
   }).join('')+cardSemasa();   // turbidez da SEMASA por último: é outro tipo de dado
 }
@@ -856,7 +845,7 @@ function renderETA(){
   const line=(lbl,t,cls)=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span class="tag ${cls}">${lbl}</span><b>${t==null?'não atinge em 72 h':t===0?'já atingido':'em ~'+t+' h · '+hh(new Date(rain.times[rain.i0].getTime()+t*3600e3))}</b></div>`;
   const bq=stats(byId('BQ')),lm=stats(byId('LM'));
   eta.innerHTML=line(`Atenção ${fmt(f.c.att)} m`,f.tAtt,'bg-warn')+line(`Alerta ${fmt(f.c.alr)} m`,f.tAlr,'bg-alert')+line(`Emergência ${fmt(f.c.emg)} m`,f.tEmg,'bg-crit')+
-    `<p style="margin:10px 0 0">Pico previsto: <b>${fmt(f.peak)} m</b> em <b>${f.peakH} h</b> (${f.peak-f.now>=0?'+':''}${fmt(f.peak-f.now)} m).</p>`+
+    `<p style="margin:10px 0 0">Pico previsto: <b>${fmt(f.peak)} m</b> em <b>${f.peakH} h</b> (${f.peak-f.now>=0?'+':''}${fmt(f.peak-f.now)} m).${precisao('IC')?'<br>'+precTxt('IC'):''}</p>`+
     (WET?`<p class="small" style="margin:6px 0 0">🌧️ Se cair a chuva do modelo mais chuvoso: <b class="st-${statusC(f.c,WET.IC.peak)}">${fmt(WET.IC.peak)} m</b> em ${WET.IC.peakH} h <span class="muted">(Brusque ${fmt(WET.BQ.peak)} m)</span>.</p>`:'')+
     `<p class="muted small" style="margin:6px 0 0">Brusque: pico ${fmt(bq.peak)} m em ${bq.peakH} h → Limoeiro: ${fmt(lm.peak)} m em ${lm.peakH} h → canal (+${byId('IC')._lag} h). Cotas ${f.c.oficial?'oficiais da Defesa Civil de Itajaí':'estimadas'}.</p>`;
   const tf=ic._tf, bw=model._bw, bwMax=Math.max(...bw.slice(rain.i0,rain.i0+48));
@@ -891,37 +880,14 @@ function renderTravel(){
   travel.innerHTML=h;
   travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Trechos ainda sem 2 cheias medidas usam o acervo de cheias passadas (ANA, SEMASA e Defesa Civil de SC): o tempo total medido de Brusque ou de Vidal Ramos até o canal é repartido entre eles. Sem acervo, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
-/* ============================ ACERTO DA PREVISÃO ============================ */
-// "Ao vivo": previsões que o coletor guardou. "Teste em 90 dias": o modelo refeito com o que se sabia em cada momento
-// (reprocessar.mjs); começa por ele enquanto o ao vivo ainda não tem avaliação.
-let acModo=null;
-function renderAcerto(){
-  const V=LIVE?.acerto, R=LIVE?.reprocessamento;
-  const temVivo=!!V?.porEstacao&&Object.values(V.porEstacao).some(r=>Object.values(r).some(x=>x?.n));
-  if(acModo==null||(acModo==='teste'&&!R)) acModo=temVivo||!R?'vivo':'teste';
-  acSeg.style.display=R?'':'none'; acSeg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===acModo));
-  const teste=acModo==='teste', A=teste?R:V;
-  const dm=iso=>new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-  acNota.textContent=teste?`previsões refeitas de ${dm(A.desde)} a ${dm(A.ate)} com o que se sabia em cada momento e comparadas com o medido`:'o coletor guarda a previsão a cada 3 h e depois compara com o que os sensores mediram';
-  if(!A||!A.desde){ acerto.innerHTML='<p class="muted">O coletor ainda não guardou nenhuma previsão. A primeira avaliação aparece 6 h depois da primeira previsão guardada.</p>'; return; }
-  const LEADS=[6,12,24,48];
-  const cell=r=>!r||!r.n?`<td class="muted">${teste?'sem histórico':'aguardando'}</td>`:`<td><b class="${r.mae<=15?'st-ok':r.mae<=40?'st-warn':'st-alert'}">± ${r.mae} cm</b> <span class="muted small" title="viés: + previsão acima do medido, − abaixo">${r.vies>0?'+':''}${r.vies} · ${r.n} prev.</span>${r.persistencia!=null?`<br><span class="small ${r.mae<=r.persistencia?'st-ok':'muted'}" title="Erro de quem só repetisse o nível do momento. Se o modelo erra menos que isso, ele acrescenta informação.">repetir o nível: ± ${r.persistencia} cm</span>`:''}</td>`;
-  let t='<table><tr><th>Ponto</th>'+LEADS.map(l=>`<th>${l} h antes</th>`).join('')+'</tr>';
-  for(const s of CH){ const r=A.porEstacao?.[s.id]; t+=`<tr><td><b>${s.nome}</b></td>${LEADS.map(l=>cell(r?.[l])).join('')}</tr>`; }
-  t+='</table>';
-  // cheias: agrupa as antecedências do mesmo pico
-  const g={}; for(const e of A.eventos||[]) (g[e.est+e.pico]??={est:e.est,pico:e.pico,medido:e.medido,subida:e.subida,a:[]}).a.push(e);
-  const evs=Object.values(g).sort((x,y)=>teste?y.subida-x.subida:(x.pico<y.pico?1:-1)).slice(0,6);   // no teste, as maiores cheias
-  const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
-  const ev=evs.length?evs.map(x=>`<div class="ac-ev"><div class="t"><b>${byId(x.est)?.nome||x.est}</b><span class="muted small">pico em ${fmtDH(x.pico)} · medido <b style="color:var(--txt)">${fmt(x.medido)} m</b> (subiu ${fmt(x.subida,1)} m)</span></div>
-      ${x.a.sort((p,q)=>q.antecedencia-p.antecedencia).map(p=>`<div class="ln">Previsto ${p.antecedencia} h antes: <b style="color:var(--txt)">${fmt(p.previsto)} m</b> · erro <b class="${Math.abs(p.erroCm)<=20?'st-ok':Math.abs(p.erroCm)<=50?'st-warn':'st-alert'}">${sg(p.erroCm)} cm</b> · ${p.erroH===0?'na hora certa':Math.abs(p.erroH)+' h '+(p.erroH<0?'adiantado':'atrasado')}</div>`).join('')}</div>`).join('')
-    :'<p class="muted small">Nenhuma cheia desde que o coletor começou a guardar previsões. Quando o rio subir 0,5 m ou mais, o pico previsto 6, 12 e 24 h antes vai aparecer aqui, comparado com o medido.</p>';
-  acerto.innerHTML=`<div class="ac-grid"><div><div class="scroll">${t}</div>
-    <p class="muted small" style="margin:8px 0 0">${teste
-      ?`Erro médio, em centímetros, de ${A.previsoes} previsões refeitas de 3 em 3 h. "Repetir o nível" é o erro de quem só supusesse que o rio fica como está: quando o modelo erra menos que isso (em verde), ele acrescenta informação. ${A.notas||''}`
-      :`Erro médio dos últimos 14 dias, em centímetros: quanto a previsão feita 6, 12, 24 ou 48 h antes errou o nível que o sensor mediu. O número menor é o viés: + a previsão ficou acima do medido, − ficou abaixo. Previsões guardadas desde ${fmtDH(A.desde)} (${A.previsoes}).`}</p></div>
-    <div><h2 style="margin-bottom:8px">${teste?'As maiores cheias do período: pico previsto × medido':'Cheias: pico previsto × medido'}</h2>${ev}</div></div>`;
+/* ============================ PRECISÃO DA PREVISÃO ============================ */
+// Precisão típica da previsão em cada ponto (erro médio, em cm): o acerto ao vivo quando já tem 100 previsões
+// avaliadas; antes disso, o teste dos últimos 90 dias (reprocessar.mjs). Os dois são calculados pelo coletor.
+function precisao(id,L=24){
+  const v=LIVE?.acerto?.porEstacao?.[id]?.[L]; if(v?.n>=100) return {mae:v.mae,de:'previsões guardadas pelo coletor'};
+  const r=LIVE?.reprocessamento?.porEstacao?.[id]?.[L]; return r?.n?{mae:r.mae,de:'teste com as previsões dos últimos 90 dias'}:null;
 }
+const precTxt=(id,L=24)=>{ const p=precisao(id,L); return p?`<span class="muted small" title="Erro médio da previsão feita ${L} h antes, comparada com o que o sensor mediu (${p.de}).">precisão típica em ${L} h: ± ${p.mae} cm</span>`:''; };
 
 /* ============================ CHEIAS HISTÓRICAS ============================ */
 // picos de régua das grandes enchentes (AlertaBlu, Defesa Civil e imprensa)
@@ -1157,7 +1123,7 @@ function recompute(){ if(!rain) return;
   // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora
   WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
   runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
-  renderAcerto(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
+  renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
 async function refreshAll(){
   lastUpd.textContent='carregando…';
   await loadLive();   // primeiro, porque a previsão salva pelo coletor vem junto

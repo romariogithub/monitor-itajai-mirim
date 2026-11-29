@@ -41,7 +41,7 @@ O coletor soma essas cheias às que ele mede. Nos trechos que ainda não têm ch
 - a chuva que o ECMWF, o GFS e o ICON tinham previsto antes (execuções anteriores, Open-Meteo);
 - a maré.
 
-Depois compara com o que foi medido e grava o resultado em `reprocessamento.json`. O portal mostra esse resultado no card "Acerto da previsão" → "Teste em 90 dias", junto com o erro de quem só repetisse o nível atual. As funções de busca de séries antigas ficam em `fontes-historicas.mjs`. O teste em si fica em `teste-modelo.mjs`.
+Depois compara com o que foi medido e grava o resultado em `reprocessamento.json`. O portal mostra, junto da previsão de cada ponto, a "precisão típica em 24 h": usa este teste até o acerto ao vivo ter 100 previsões avaliadas e, a partir daí, o próprio acerto ao vivo. As funções de busca de séries antigas ficam em `fontes-historicas.mjs`. O teste em si fica em `teste-modelo.mjs`.
 
 `node calibrar.mjs` usa o mesmo teste para procurar os parâmetros de cada ponto (CN e k). Ele ajusta nas semanas pares e confere nas ímpares, e só mostra o resultado: os valores escolhidos são aplicados à mão em `modelo.js`, e só quando melhoram a conferência sem piorar o pico das cheias. Na calibração de nov/2026:
 
