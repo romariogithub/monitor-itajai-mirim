@@ -60,6 +60,21 @@ const SDC_NIVEL = {
   'DCSC-00030': { nome: 'Ilhota (SDC-SC)', rio: 'Rio Itajaí-Açu', municipio: 'Ilhota', cotas: {}, cotasEstimadas: true },
 };
 const BACIAS_SDC = /Itaja|Cambori/i;
+// Demais sensores de nível da bacia do Itajaí na rede estadual: rio ou sub-bacia de cada um.
+// Os marcados com (H) e alguns outros informam o nível em altitude (metros acima do mar), não a partir do fundo do rio.
+const SDC_RIO = {
+  'DCSC-00013': 'Rio Itajaí-Açu', 'DCSC-00032': 'Rio Itajaí-Açu', 'DCSC-00178': 'Rio Itajaí-Açu', 'DCSC-00003': 'Rio Itajaí-Açu',
+  'DCSC-00006': 'Rio Itajaí-Açu', 'DCSC-00180': 'Rio Itajaí-Açu', 'DCSC-00026': 'Rio Itajaí-Açu', 'DCSC-00005': 'Rio Itajaí-Açu', 'DCSC-00030': 'Rio Itajaí-Açu',
+  'DCSC-00039': 'Rio Itajaí do Sul', 'DCSC-00085': 'Rio Itajaí do Sul', 'DCSC-00008': 'Rio Itajaí do Sul', 'DCSC-00067': 'Rio Itajaí do Sul',
+  'DCSC-00016': 'Rio Itajaí do Sul', 'DCSC-00087': 'Rio Itajaí do Sul', 'DCSC-00038': 'Rio Itajaí do Sul',
+  'DCSC-00041': 'Rio Itajaí do Oeste', 'DCSC-00171': 'Rio Itajaí do Oeste', 'DCSC-00031': 'Rio Itajaí do Oeste', 'DCSC-00040': 'Rio Itajaí do Oeste',
+  'DCSC-00020': 'Rio Itajaí do Norte (Hercílio)', 'DCSC-00021': 'Rio Itajaí do Norte (Hercílio)',
+  'DCSC-00004': 'Rio Benedito', 'DCSC-00028': 'Rio Benedito', 'DCSC-00011': 'Rio dos Cedros', 'DCSC-00012': 'Rio dos Cedros',
+  'DCSC-00007': 'Rio do Testo', 'DCSC-00062': 'Rio Luiz Alves', 'DCSC-00035': 'Rio Trombudo', 'DCSC-00014': 'Rio Trombudo',
+};
+const BARRAGENS = { 'DCSC-00038': 'Barragem Sul (Ituporanga)', 'DCSC-00040': 'Barragem Oeste (Taió)' };
+const SDC_HIST_EXTRA_MAX = 6;          // estações fora da cadeia que buscam a série completa por coleta
+const SDC_HIST_EXTRA_MS = 3 * 3600e3;  // de quanto em quanto tempo cada uma busca de novo
 const CEMADEN_URL ='https://resources.cemaden.gov.br/graficos/interativo/getJson2.php?uf=SC';
 const CIDADES_BACIA = /VIDAL RAMOS|BOTUVER|GUABIRUBA|BRUSQUE|ITAJA|GASPAR|ILHOTA|PRESIDENTE NEREU|BLUMENAU|NAVEGANTES/;
 
@@ -161,24 +176,44 @@ async function coletarSdc() {
     if (a && v(a.h072) != null) chuva.push({ id: s.codigo, cidade: cidadeSdc(s.name.general), nome: s.name.general, hora,
       lat: s.position.latitude, lon: s.position.longitude,
       h1: v(a.h001), h3: v(a.h003), h6: v(a.h006), h12: v(a.h012), h24: v(a.h024), h48: v(a.h048), h72: v(a.h072), h96: v(a.h096), fonte: 'Defesa Civil SC' });
-    const meta = SDC_NIVEL[s.codigo];
-    if (meta && v(s.data?.rio?.rio_nivel) != null) niveis.push({ codigo: s.codigo, meta, hora, nivel: v(s.data.rio.rio_nivel), tend: v(s.data.rio.rio_nivel_tendencia), lat: s.position.latitude, lon: s.position.longitude });
+    if (v(s.data?.rio?.rio_nivel) == null || !/Itaja/i.test(s.position?.bacia || '')) continue;
+    const fixo = SDC_NIVEL[s.codigo];
+    if (!fixo && Date.now() - Date.parse(hora) > 2 * 86400e3) continue;   // sensor parado há dias
+    // nome como a Defesa Civil publica, sem o prefixo; "(H)" = estação hidrológica, mantido para não confundir com a de mesmo nome
+    const local = s.name.general.replace(/^SDC-SC\s*/i, '').trim();
+    const cidade = local.replace(/\s*\((H|M)\)\s*$/i, '').replace(/\s+\d+$/, '').replace(/\s*-\s*.*$/, '');
+    const meta = fixo || { nome: (BARRAGENS[s.codigo] || local) + ' (SDC-SC)', rio: SDC_RIO[s.codigo] || 'Bacia do Itajaí',
+      municipio: cidade, cotas: {}, cotasEstimadas: true, extra: true, barragem: !!BARRAGENS[s.codigo] };
+    niveis.push({ codigo: s.codigo, meta, hora, nivel: v(s.data.rio.rio_nivel), tend: v(s.data.rio.rio_nivel_tendencia), lat: s.position.latitude, lon: s.position.longitude });
   }
   const out = [];
-  for (const n of niveis) {
+  // A API aceita 15 consultas por minuto. Os sensores da cadeia do Itajaí-Mirim buscam a série a cada coleta;
+  // os demais, no máximo SDC_HIST_EXTRA_MAX por coleta, cada um a cada 3 h. No intervalo, a série deles é
+  // montada com a leitura de cada coleta.
+  let buscaHist = {}; try { buscaHist = JSON.parse(await fs.readFile(path.join(HIST, '_busca-sdc.json'), 'utf8')); } catch {}
+  let extras = 0, consultasFeitas = 0;
+  const ordem = [...niveis].sort((a, b) => (a.meta.extra ? 1 : 0) - (b.meta.extra ? 1 : 0) || (buscaHist[a.codigo] || 0) - (buscaHist[b.codigo] || 0));
+  for (const n of ordem) {
     // série recente (5 em 5 min): 96 h na primeira vez, depois só as últimas 6 h
     let ultimo = null; try { const h = JSON.parse(await fs.readFile(path.join(HIST, n.codigo + '.json'), 'utf8')); ultimo = h.at(-1)?.[0]; } catch {}
     const ini = ultimo ? Math.max(Date.parse(ultimo) - 3600e3, Date.now() - 6 * 3600e3) : Date.now() - 96 * 3600e3;
     let serie = [];
-    try {
-      const h = await gql('historic', { stationCode: n.codigo, startDate: isoParaSdc(ini), endDate: isoParaSdc(Date.now()) });
+    const buscar = !n.meta.extra || (extras < SDC_HIST_EXTRA_MAX && Date.now() - (buscaHist[n.codigo] || 0) > SDC_HIST_EXTRA_MS);
+    if (buscar) try {
+      if (consultasFeitas++ >= 12) await new Promise(r => setTimeout(r, 4500));   // mantém abaixo do limite da API
+      if (n.meta.extra) extras++;
+      const h = await gql('historic', { stationCode: n.codigo, startDate: isoParaSdc(n.meta.extra ? Math.min(ini, Date.now() - 6 * 3600e3) : ini), endDate: isoParaSdc(Date.now()) });
       serie = (h.historic?.items || []).filter(p => p.rio_nivel_arbitrario != null).map(p => [sdcParaISO(p.ts), p.rio_nivel_arbitrario]);
+      buscaHist[n.codigo] = Date.now();
     } catch (e) { log(`histórico ${n.codigo} falhou:`, e.message); }
     const tend = n.tend > 0.005 ? 'subindo' : n.tend < -0.005 ? 'descendo' : 'estavel';
     out.push({ id: n.codigo, nome: n.meta.nome, rio: n.meta.rio, municipio: n.meta.municipio, lat: n.lat, lon: n.lon,
       fonte: 'Defesa Civil de SC (rede estadual)', nivel: n.nivel, hora: n.hora,
-      cotas: n.meta.cotas, cotasEstimadas: n.meta.cotasEstimadas, tendencia: tend, serie12h: serie });
+      cotas: n.meta.cotas, cotasEstimadas: n.meta.cotasEstimadas, tendencia: tend, serie12h: serie,
+      ...(n.meta.barragem ? { barragem: true } : {}), ...(n.nivel > 30 ? { referencia: 'altitude' } : {}) });
   }
+  await fs.mkdir(HIST, { recursive: true });
+  await fs.writeFile(path.join(HIST, '_busca-sdc.json'), JSON.stringify(buscaHist));
   return { niveis: out, chuva };
 }
 

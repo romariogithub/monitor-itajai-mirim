@@ -333,7 +333,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 
   <div class="card s12">
     <h2>Estações ao vivo <span class="row note"><span class="chips" id="stFilter">
-      <button data-f="all" class="on">Todas</button><button data-f="mirim">Itajaí-Mirim</button><button data-f="acu">Itajaí-Açu</button><button data-f="outros">Afluentes</button></span></span></h2>
+      <button data-f="all" class="on">Todas</button><button data-f="mirim">Itajaí-Mirim</button><button data-f="acu">Itajaí-Açu</button><button data-f="alto">Alto Vale</button><button data-f="outros">Afluentes</button><button data-f="barr">Barragens</button></span></span></h2>
     <div id="stCards" class="st-grid"></div>
     <details class="tbl-more"><summary>Ver todas em tabela</summary><div class="scroll"><table id="tblLive"></table></div></details>
   </div>
@@ -946,7 +946,7 @@ function renderSaude(){
     return `<div class="src-row"><span class="dot" style="background:${cor[st]}"></span><span style="flex:1">${n}</span><span class="muted small">${f.erro?`<span class="er">falhando desde ${fmtDH(f.falhaDesde)}</span>${f.ok?' · último ok '+fmtDH(f.ok):''}`:'ok · '+(m<1?'agora':'há '+idade(m))}</span></div>`; }).join('')
     :'<p class="muted small">O coletor ainda não informou o estado das fontes.</p>';
   if(!LIVE){ tblSaude.innerHTML=''; saudeRes.textContent='coletor offline'; return; }
-  const lst=[...LIVE.estacoes].sort((a,b)=>(ST_ORDER.indexOf(a.id)+1||99)-(ST_ORDER.indexOf(b.id)+1||99)).map(e=>({e,h:saude(e)}));
+  const lst=[...LIVE.estacoes].sort((a,b)=>ordemSt(a)-ordemSt(b)||a.nome.localeCompare(b.nome,'pt-BR')).map(e=>({e,h:saude(e)}));
   const ok=lst.filter(x=>x.h.nv==='ok').length;
   saudeRes.textContent=`${ok} de ${lst.length} sensores sem problemas`;
   tblSaude.innerHTML='<tr><th>Sensor</th><th>Última leitura</th><th>Leituras 24 h</th><th>Observação</th></tr>'+lst.map(({e,h})=>
@@ -967,13 +967,17 @@ async function loadAbertos(){
 }
 
 /* ============================ CARDS E FICHA DAS ESTAÇÕES ============================ */
-const ST_ORDER=['DCSC-00024','DCSC-00018','DCSC-00029','DCSC-00019','DC10','DC05','DC03','DC06','DC04', ...ACU_IDS, 'DC07','DC09','DC08'];
+// ordem de montante para jusante: Itajaí-Mirim, depois o Itajaí-Açu de Rio do Sul até a foz; o resto vai por grupo e nome
+const ST_ORDER=['DCSC-00024','DCSC-00018','DCSC-00027','DCSC-00029','DCSC-00019','DCSC-00044','DC10','DC05','DC03','DC06','DC04',
+  'DCSC-00013','DCSC-00032','DCSC-00178','DCSC-00003','DCSC-00006','DCSC-00180','DCSC-00026','PADKND','DCSC-00005','DCSC-00030','DCSC-00163','DC11','DC02','DC01', 'DC07','DC09','DC08'];
+const GRUPO_ORD={mirim:0,acu:1,alto:2,outros:3,barr:4};
+const ordemSt=e=>{ const i=ST_ORDER.indexOf(e.id); return i>=0?i:100+GRUPO_ORD[grupo(e)]*100; };
 const ST_LONG={ok:'Abaixo da atenção',warn:'Atenção',alert:'Alerta',crit:'Emergência',na:'Sem cota oficial'};
 const TREND={subindo:['▲','st-alert','subindo'],descendo:['▼','st-ok','descendo'],estavel:['■','muted','estável']};
 let stFilt='all', fichaId=null, fichaRange=12;
 const norm=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
 const dkm=(a,b,c,d)=>Math.hypot((a-c)*111,(b-d)*111*Math.cos(a*Math.PI/180));
-const grupo=e=>/Mirim/.test(e.rio)?'mirim':/A[çc][uú]/.test(e.rio)?'acu':'outros';
+const grupo=e=>e.barragem?'barr':/Mirim/.test(e.rio)?'mirim':/A[çc][uú]/.test(e.rio)?'acu':/Itajaí do (Sul|Oeste|Norte)|Trombudo/.test(e.rio)?'alto':'outros';
 const fonteCurta=e=>/rede estadual|SDC/i.test(e.fonte)?'Defesa Civil de SC':/AlertaBlu/i.test(e.fonte)?'AlertaBlu':'Defesa Civil de Itajaí';
 const fmtDH=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 // chuva da estação, nesta ordem: pluviômetro da própria estação (rede SC) → o mais próximo na mesma cidade →
@@ -1002,7 +1006,7 @@ function spark(e,col){
 function renderCards(){
   if(!LIVE){ stCards.innerHTML='<p class="muted">Dados ao vivo indisponíveis no momento.</p>'; return; }
   const lst=[...LIVE.estacoes].filter(e=>stFilt==='all'||grupo(e)===stFilt)
-    .sort((a,b)=>(ST_ORDER.indexOf(a.id)+1||99)-(ST_ORDER.indexOf(b.id)+1||99));
+    .sort((a,b)=>ordemSt(a)-ordemSt(b)||a.nome.localeCompare(b.nome,'pt-BR'));
   stCards.innerHTML=lst.map(e=>{
     const st=statusC(cotasSensor(e),e.nivel), col=ST_COLOR[st], g=gaugeFor(e)?.g, age=(Date.now()-Date.parse(e.hora))/60e3, tr=TREND[e.tendencia];
     const prefixo=e.id.startsWith('DC')&&!e.id.startsWith('DCSC')?'ITJ-':'';
@@ -1010,6 +1014,7 @@ function renderCards(){
       <span class="loc">${e.municipio||''} · ${prefixo}${e.id}</span>
       <span class="tt">${e.nome.replace(/\s*\((SDC-SC|rede DCSC)\)/,'')}</span>
       <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas estimadas">*</span>':''}</span>
+      ${e.barragem?'<span class="muted small">Nível do reservatório da barragem</span>':e.referencia==='altitude'?'<span class="muted small" title="Este sensor informa o nível em metros acima do nível do mar. Vale a variação, não o número.">Nível em altitude (m acima do mar)</span>':''}
       <span class="nums"><span><small>Nível</small><b>${fmt(e.nivel)}<span>m</span></b>${tr?`<span class="trend ${tr[1]}" title="${tr[2]}">${tr[0]}</span>`:''}</span>
         <span><small>Chuva 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
       <span class="when ${age>60?'late':''}">${fmtDH(e.hora)}${age>60?` · leitura atrasada (${idade(age)})`:''}</span>
