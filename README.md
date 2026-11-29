@@ -13,7 +13,8 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Cotas de Vidal Ramos e Botuverá (sem cota oficial publicada) | Derivadas das cotas oficiais de Brusque pelas cheias medidas: Botuverá 4,9 / 6,1 / 6,9 m e Vidal Ramos 3,5 / 4,25 / 4,75 m (ver `SDC_NIVEL` em `coletor.mjs`) |
 | Chuva medida | CEMADEN e Defesa Civil de SC |
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
-| Maré modelada | Open-Meteo Marine |
+| Maré medida e astronômica (marégrafo de Cabeçudas), boletim e alertas oficiais, chuva DC00–DC11 | Defesa Civil de Itajaí |
+| Maré modelada (reserva, e usada no modelo) | Open-Meteo Marine |
 | Cheias passadas (acervo) | ANA / EPAGRI (Salseiro), SEMASA (captação), Defesa Civil de SC |
 | Turbidez, cloreto e nível da água bruta na captação | SEMASA Itajaí (semasaitajai.com.br, página "Água bruta") |
 | Previsão do tempo por ponto | Open-Meteo |

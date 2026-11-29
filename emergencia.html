@@ -55,6 +55,8 @@ a{color:var(--acc)}
     <div class="sms">📩 <b>Receba os alertas oficiais por SMS:</b> envie o seu <b>CEP</b> para o número <b>40199</b> (gratuito). Os alertas da Defesa Civil também chegam sozinhos no celular pelo <b>Defesa Civil Alerta</b>.</div>
   </section>
 
+  <div id="oficial"></div>
+
   <h2>Rios agora</h2>
   <div class="rios" id="rios"><p class="muted">Carregando…</p></div>
   <p class="muted" id="hora"></p>
@@ -121,6 +123,14 @@ fetch('dados/resumo.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).th
   document.getElementById('rios').innerHTML=PONTOS.filter(p=>by[p[0]]).map(([id,n,rio])=>{ const e=by[id], c=COR[e.situacao]||'#64748b',
       min=Math.round((Date.now()-Date.parse(e.hora))/60e3), t={subindo:'▲ subindo',descendo:'▼ descendo',estavel:'■ estável'}[e.tendencia]||'';
     return `<div class="rio" style="--c:${c}"><div><b>${n}</b><small>${rio} · ${min<90?'há '+min+' min':'leitura atrasada'}${t?' · '+t:''}</small></div><div><div class="n">${fmt(e.nivel_m)} m</div><div class="s">${e.situacao==='sem cota'?'':e.situacao}${e.cotas_estimadas&&e.situacao!=='sem cota'?' (cota derivada)':''}</div></div></div>`; }).join('');
+  // boletim oficial e alerta ativo da Defesa Civil de Itajaí (só texto)
+  const O=j.oficial, S=O?.situacao, AL=O?.alerta;
+  if(S||AL){ const box=document.getElementById('oficial'), cor={normalidade:'var(--ok)',aviso:'var(--warn)',atencao:'var(--warn)',alerta:'var(--alert)',emergencia:'var(--crit)'}[S?.codigo]||(AL?'var(--alert)':'#64748b');
+    const sec=document.createElement('section'); sec.className='nivel'; sec.style.setProperty('--c',cor);
+    const h=document.createElement('h3'); h.textContent='Defesa Civil de Itajaí: '+(AL?.titulo?'ALERTA · '+AL.titulo:(S?.flag||'')); sec.appendChild(h);
+    const p=document.createElement('p'); p.style.margin='0'; p.style.whiteSpace='pre-line';
+    p.textContent=(AL?.conteudo_html?new DOMParser().parseFromString(AL.conteudo_html,'text/html').body.textContent.trim()+'\n\n':'')+(S?.conteudo||''); sec.appendChild(p);
+    box.appendChild(sec); }
   document.getElementById('hora').textContent='Coleta de '+new Date(j.gerado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · atualiza a cada 15 min.';
 }).catch(()=>{ document.getElementById('rios').innerHTML='<p class="muted">Não foi possível carregar os níveis agora. Veja o portal da Defesa Civil ou ligue 199.</p>'; });
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});

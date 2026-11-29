@@ -520,7 +520,7 @@ async function gravarResumoEAbertos(saida, historicos) {
   const estacoes = saida.estacoes.map(e => ({ id: e.id, nome: e.nome, rio: e.rio, municipio: e.municipio, lat: e.lat, lon: e.lon,
     nivel_m: e.nivel, hora: e.hora, tendencia: e.tendencia || null, situacao: situacao(e),
     cotas_m: e.cotas, cotas_estimadas: !!e.cotasEstimadas, fonte: e.fonte }));
-  await fs.writeFile(path.join(DADOS, 'resumo.json'), JSON.stringify({ gerado: saida.gerado, aviso: 'Dados públicos, coletados automaticamente. A fonte oficial de alertas é a Defesa Civil (199).', estacoes }));
+  await fs.writeFile(path.join(DADOS, 'resumo.json'), JSON.stringify({ gerado: saida.gerado, aviso: 'Dados públicos, coletados automaticamente. A fonte oficial de alertas é a Defesa Civil (199).', oficial: saida.aviso || null, estacoes }));
   const AB = path.join(DADOS, 'abertos'), AH = path.join(AB, 'historico');
   await fs.mkdir(AH, { recursive: true });
   await fs.writeFile(path.join(DADOS, '.gitignore'), 'abertos/\n');
@@ -542,6 +542,35 @@ async function gravarResumoEAbertos(saida, historicos) {
 // A página publica dois vetores em JavaScript com as leituras horárias dos últimos ~2 dias.
 // Não tem CORS, por isso o coletor busca e publica no atual.json.
 const SEMASA_URL = 'https://semasaitajai.com.br/qualidade/agua-bruta';
+// ---------- Defesa Civil de Itajaí: aviso oficial, marégrafo e pluviômetros ----------
+// Além dos níveis (coletarNiveis), o portal publica:
+//  - situação atual (boletim do dia) e alerta ativo, pela API /api/v1;
+//  - marégrafo de Cabeçudas (MRG01): nível do mar medido a cada 10 min, a maré astronômica prevista e as cotas;
+//  - chuva medida nas estações DC00–DC11.
+const ITJ = 'https://monitoramento.defesacivil.itajai.sc.gov.br';
+const paginaItj = async secao => { const m = (await get(`${ITJ}/monitoramento/${secao}?municipio_id=1`)).match(/data-page="([^"]*)"/);
+  if (!m) throw new Error('formato do portal mudou (data-page ausente)'); return JSON.parse(decode(m[1])).props; };
+async function coletarAvisoItajai() {
+  const api = async p => { const r = await fetch(ITJ + p, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return (await r.json()).data ?? null; };
+  const [situacao, alerta] = await Promise.all([api('/api/v1/situacao-atual'), api('/api/v1/alertas/ativo')]);
+  return { situacao, alerta, consultado: new Date().toISOString() };
+}
+async function coletarMaregrafo() {
+  const g = (await paginaItj('maregrafo')).maregrafo; if (!g?.leituras?.length) throw new Error('marégrafo sem leituras');
+  const agora = Date.now();
+  return { id: g.id, nome: g.nome, cotas: g.cotas?.dhn || null,
+    medido: g.leituras.map(l => [new Date(l.datahora).toISOString(), l.nivel_dhn]).filter(p => p[1] != null),
+    previsto: (g.previsoes || []).filter((_, i) => i % 2 === 0).map(p => [new Date(p.datahora).toISOString(), Math.round(p.nivel_dhn * 1000) / 1000])
+      .filter(p => Date.parse(p[0]) > agora - 26 * 3600e3 && Date.parse(p[0]) < agora + 48 * 3600e3) };   // a cada 10 min
+}
+async function coletarChuvaItajai() {
+  return ((await paginaItj('chuvas')).estacoes || []).filter(e => e.medido_em && e.chuva_24_h_mm != null).map(e => ({
+    id: 'ITJ-' + e.codigo, cidade: 'ITAJAÍ', nome: e.nome, hora: new Date(e.medido_em).toISOString(), lat: e.latitude, lon: e.longitude,
+    h1: e.chuva_1_h_mm ?? null, h3: null, h6: e.historico_monitoramento?.[0]?.chuva_6_h_mm ?? null, h12: e.chuva_12_h_mm ?? null,
+    h24: e.chuva_24_h_mm, h48: e.chuva_48_h_mm ?? null, h72: null, h96: null, fonte: 'Defesa Civil de Itajaí' }));
+}
+
 async function coletarSemasa() {
   const html = await get(SEMASA_URL);
   const vetor = nome => {
@@ -599,6 +628,7 @@ async function ciclo() {
   try { saida.chuva = await coletarChuva(); marcarFonte(saida, 'CEMADEN'); }
   catch (e) { saida.falhas.push('chuva CEMADEN: ' + e.message); marcarFonte(saida, 'CEMADEN', e.message); }
   saida.chuva = saida.chuva.concat(sdc.chuva);
+  try { saida.chuva = saida.chuva.concat(await coletarChuvaItajai()); } catch (e) { log('chuva Defesa Civil de Itajaí falhou:', e.message); }
   // se uma fonte falhar, mantém os dados anteriores dela
   if (!saida.estacoes.length && ultimo?.estacoes) saida.estacoes = ultimo.estacoes;
   if (!saida.chuva.length && ultimo?.chuva) saida.chuva = ultimo.chuva;
@@ -607,6 +637,10 @@ async function ciclo() {
   marcarFonte(saida, 'Previsão de chuva (Open-Meteo)', saida.falhas.length > nf ? saida.falhas.slice(nf).join('; ') : null);
   try { saida.mare = await get(OM_MARE, 'json'); marcarFonte(saida, 'Maré (Open-Meteo Marine)'); }
   catch (e) { saida.mare = ultimo?.mare || null; marcarFonte(saida, 'Maré (Open-Meteo Marine)', e.message); }
+  try { saida.aviso = await coletarAvisoItajai(); marcarFonte(saida, 'Aviso oficial (Defesa Civil de Itajaí)'); }
+  catch (e) { saida.aviso = ultimo?.aviso || null; marcarFonte(saida, 'Aviso oficial (Defesa Civil de Itajaí)', e.message); }
+  try { saida.maregrafo = await coletarMaregrafo(); marcarFonte(saida, 'Marégrafo de Cabeçudas'); }
+  catch (e) { saida.maregrafo = ultimo?.maregrafo || null; marcarFonte(saida, 'Marégrafo de Cabeçudas', e.message); }
   try { saida.semasa = await coletarSemasa(); marcarFonte(saida, 'SEMASA (água bruta)'); }
   catch (e) { saida.semasa = ultimo?.semasa || null; saida.falhas.push('SEMASA: ' + e.message); marcarFonte(saida, 'SEMASA (água bruta)', e.message); }
   // previsão do nível pelo mesmo modelo do site, e o acerto das previsões anteriores

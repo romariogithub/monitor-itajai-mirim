@@ -204,6 +204,12 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .btn-em{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid #7f1d1d;background:#3b0d0d;color:#fecaca;text-decoration:none;font-size:13px;font-weight:600}
 .btn-em:hover{border-color:#ef4444;color:#fff}
 #bInstall{display:none}
+.aviso-of{grid-column:span 12;border:1px solid var(--line);border-left:5px solid var(--c,#64748b);border-radius:10px;background:var(--panel);padding:10px 14px;font-size:13.5px;line-height:1.5}
+.aviso-of summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.aviso-of summary::-webkit-details-marker{display:none}
+.aviso-of .flag{padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;background:var(--c);color:#0b1220}
+.aviso-of .txt{margin:8px 0 0;color:var(--txt)}.aviso-of .mais{color:var(--acc);font-size:12px;margin-left:auto}
+.aviso-of .al{margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(249,115,22,.12);border:1px solid rgba(249,115,22,.5)}
+.aviso-of .al img{max-width:100%;max-height:340px;border-radius:8px;margin-top:8px;display:block}
 .banner.off{background:#2a1f05;border:1px solid #806014;color:#fde68a}
 /* cheias históricas */
 .hist{display:grid;gap:14px}
@@ -245,6 +251,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 
 <main>
   <div class="banner warn" id="bannerOff" style="display:none">⚠ <b>O coletor não está rodando</b>, então os níveis ao vivo não estão disponíveis. Abra um terminal nesta pasta e rode <code>node coletor.mjs</code>, depois acesse <b>http://localhost:8000</b>. Chuva prevista e maré continuam funcionando.</div>
+  <div class="aviso-of" id="avisoOficial" style="display:none"></div>
   <div class="banner info" id="bannerOn" style="display:none"></div>
   <div class="banner off" id="bannerNet" style="display:none"></div>
 
@@ -667,6 +674,12 @@ function renderKPIs(){
   const i0=rain.i0,mir=RAIN_PTS; const past=avg(mir.map(p=>sum(rain.byPt[p.id].slice(Math.max(0,i0-71),i0+1)))), fut=avg(mir.map(p=>sum(rain.byPt[p.id].slice(i0+1,i0+73))));
   tween(kRain,[past,fut],a=>`${fmt(a[0],0)} · ${fmt(a[1],0)} mm`);
   kRainCh.innerHTML=chChuva();
+  const mm=mareMedida();
+  if(mm){ tween(kTide,[mm.u[1]],a=>fmt(a[0])+' m');
+    const nvl=mm.u[1]>=mm.c.muito_muito_alto?'muito, muito alta':mm.u[1]>=mm.c.muito_alto?'muito alta':mm.u[1]>=mm.c.alto?'alta':null;
+    const nvp=mm.pre&&(mm.pre[1]>=mm.c.muito_muito_alto?'crit':mm.pre[1]>=mm.c.muito_alto?'alert':mm.pre[1]>=mm.c.alto?'warn':null);
+    kTideSub.innerHTML=`medida em Cabeçudas${nvl?` · <b class="st-warn">maré ${nvl}</b>`:''} · maré meteorológica <b class="${Math.abs(mm.surge)>=0.3?'st-warn':''}" title="diferença entre a maré medida e a astronômica, causada por vento e pressão">${mm.surge>=0?'+':'−'}${fmt(Math.abs(mm.surge))} m</b>${mm.pre?`<br>próxima preamar: ~<b class="${nvp?'st-'+nvp:''}">${fmt(mm.pre[1])} m</b> às ${hm(mm.pre[0])}`:''}`;
+    kTideCh.innerHTML=chMareMedida(mm); return; }
   if(tide){ let k=0; tide.times.forEach((t,i)=>{ if(t<=Date.now()) k=i; }); const tr=tide.h[k+1]-tide.h[k]; tween(kTide,[tide.h[k]],a=>(a[0]>=0?'+':'')+fmt(a[0])+' m');
     let nk=k+1; while(nk<tide.h.length-1&&Math.sign(tide.h[nk+1]-tide.h[nk])===Math.sign(tr)) nk++;
     kTideSub.textContent=`${tr>0?'▲ enchente':'▼ vazante'} · ${tr>0?'preamar':'baixa-mar'} ${fmt(tide.h[nk])} m às ${hm(tide.times[nk])}`; }
@@ -717,6 +730,44 @@ function chChuva(){
   s+=`<text x="2" y="9" fill="${txt}" font-size="${fs}">máx ${fmt(Math.max(...v),1)} mm/h</text><text x="${(nx-4).toFixed(1)}" y="9" text-anchor="end" fill="#7dd3fc" font-size="${fs}">medida ${fmt(tp,0)} mm</text><text x="${(nx+4).toFixed(1)}" y="9" fill="#c4b5fd" font-size="${fs}">prevista ${fmt(tf,0)} mm</text>`;
   s+=`<text x="2" y="${H-2}" fill="${txt}" font-size="${fs}">−72 h</text><text x="${nx.toFixed(1)}" y="${H-2}" text-anchor="middle" fill="${txt}" font-size="${fs}">agora</text><text x="${W-2}" y="${H-2}" text-anchor="end" fill="${txt}" font-size="${fs}">+72 h</text>`;
   return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Chuva média na bacia, hora a hora, nas últimas 72 h e nas próximas 72 h">${s}</svg>`;
+}
+// ---------- aviso oficial da Defesa Civil de Itajaí (boletim do dia e alerta ativo) ----------
+// O texto do alerta vem em HTML de outro site: só o texto é mostrado (DOMParser não executa nada), links só http(s).
+const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const soTexto=html=>new DOMParser().parseFromString(String(html||''),'text/html').body.textContent.trim();
+const urlOk=u=>/^https?:\/\//i.test(u||'')?u:null;
+function renderAviso(){
+  const A=LIVE?.aviso, el=document.getElementById('avisoOficial'), S=A?.situacao, AL=A?.alerta;
+  if(!S&&!AL){ el.style.display='none'; return; }
+  const nv={normalidade:'ok',aviso:'warn',atencao:'warn',alerta:'alert',emergencia:'crit'}[S?.codigo]||'na';
+  const grave=!!AL||nv!=='ok';
+  el.style.display=''; el.style.setProperty('--c',ST_COLOR[AL&&nv==='ok'?'alert':nv]);
+  const quando=S?.atualizado_em?' · atualizado '+fmtDH(S.atualizado_em):'';
+  const txt=escH(S?.conteudo||'').replace(/\r?\n/g,'<br>');
+  const alerta=AL?`<div class="al"><b>⚠ Alerta da Defesa Civil: ${escH(AL.titulo||'')}</b>${AL.conteudo_html?`<div>${escH(soTexto(AL.conteudo_html)).replace(/\n/g,'<br>')}</div>`:''}${urlOk(AL.imagem?.url)?`<img src="${escH(AL.imagem.url)}" alt="${escH(AL.titulo||'Alerta')}">`:''}${urlOk(AL.link)?`<a href="${escH(AL.link)}" target="_blank" rel="noopener">Saiba mais</a>`:''}</div>`:'';
+  el.innerHTML=`<details ${grave?'open':''}><summary>📢 <b>Defesa Civil de Itajaí</b><span class="flag">${escH(S?.flag||'Alerta')}</span><span class="muted small">boletim oficial${quando}</span><span class="mais">${grave?'':'ver boletim'}</span></summary>
+    ${txt?`<p class="txt">${txt}</p>`:''}${alerta}<p class="muted small" style="margin:6px 0 0">Fonte: <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/" target="_blank" rel="noopener">monitoramento da Defesa Civil de Itajaí</a>. Em emergência, ligue 199 ou 193.</p></details>`;
+}
+
+// ---------- maré medida: marégrafo de Cabeçudas (Defesa Civil de Itajaí) ----------
+// Medido a cada 10 min, a maré astronômica prevista e a maré meteorológica (medido − previsto, causada por vento e
+// pressão). A previsão das próximas horas = astronômica + a maré meteorológica média das últimas 3 h.
+// Nível em relação ao zero da DHN (carta náutica). Cotas da Defesa Civil: alta 1,30 · muito alta 1,44 · muito, muito alta 1,75 m.
+function mareMedida(){
+  const M=LIVE?.maregrafo; if(!M?.medido?.length||!M.previsto?.length) return null;
+  const u=M.medido.at(-1), tu=Date.parse(u[0]); if(Date.now()-tu>3*3600e3) return null;
+  const P=M.previsto.map(p=>[Date.parse(p[0]),p[1]]);
+  const prevEm=t=>{ let b=null; for(const p of P) if(!b||Math.abs(p[0]-t)<Math.abs(b[0]-t)) b=p; return b&&Math.abs(b[0]-t)<=10*60e3?b[1]:null; };
+  const s3=M.medido.filter(p=>Date.parse(p[0])>tu-3*3600e3).map(p=>{ const v=prevEm(Date.parse(p[0])); return v==null?null:p[1]-v; }).filter(v=>v!=null);
+  const surge=s3.length?avg(s3):0, fut=P.filter(p=>p[0]>tu&&p[0]<=tu+48*3600e3).map(p=>[p[0],p[1]+surge]);
+  let pre=null; for(let i=1;i<fut.length-1;i++) if(fut[i][1]>=fut[i-1][1]&&fut[i][1]>fut[i+1][1]){ pre=fut[i]; break; }
+  return {u,tu,surge,fut,pre,c:M.cotas||{},M};
+}
+const refsMare=c=>[{v:c.alto,col:'#eab308',lbl:'maré alta'},{v:c.muito_alto,col:'#f97316',lbl:'muito alta'},{v:c.muito_muito_alto,col:'#ef4444',lbl:'muito, muito alta'}];
+function chMareMedida(mm){
+  const t=Date.now(), med=mm.M.medido.map(p=>[(Date.parse(p[0])-t)/3600e3,p[1]]).filter(p=>p[0]>=-24);
+  const prev=[med.at(-1),...mm.fut.map(p=>[(p[0]-t)/3600e3,p[1]])].filter(Boolean);
+  return miniGraf({W:300,H:104,fs:10,x0:-24,x1:48,med,prev,refs:refsMare(mm.c),col:'#38bdf8',colPrev:'#7dd3fc',id:'gkmr',minSpan:.3,rot:['−24 h','agora','+48 h'],aria:'Maré medida em Cabeçudas nas últimas 24 h e prevista para as próximas 48 h'});
 }
 function chMare(){
   if(!tide) return ''; const t=Date.now(), med=[], prev=[];
@@ -1123,7 +1174,7 @@ function recompute(){ if(!rain) return;
   // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora
   WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
   runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
-  renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
+  renderAviso(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
 async function refreshAll(){
   lastUpd.textContent='carregando…';
   await loadLive();   // primeiro, porque a previsão salva pelo coletor vem junto
