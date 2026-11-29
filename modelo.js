@@ -8,7 +8,8 @@
 const DEFAULT_CHAIN=[
   {id:'VR',nome:'Vidal Ramos',sensor:'DCSC-00024',lat:-27.3855,lon:-49.3581,base:2.5,att:3,alr:4,emg:5,cn:68,tp:6,k:2.0,up:null,alpha:0,lag:0,rain:['CAB','VR']},
   {id:'BT',nome:'Botuverá',sensor:'DCSC-00018',lat:-27.1862,lon:-49.1206,base:3.0,att:4,alr:5.5,emg:7,cn:70,tp:8,k:2.0,up:'VR',alpha:0.8,lag:6,rain:['BT']},
-  {id:'BQ',nome:'Brusque',sensor:'DCSC-00019',lat:-27.098,lon:-48.917,base:1.5,att:3.5,alr:5,emg:6,cn:72,tp:10,k:2.3,up:'BT',alpha:0.9,lag:4,rain:['GB','BQ']},
+  // BQ: CN e k calibrados em nov/2026 com o teste dos últimos 90 dias (calibrar.mjs): erro do pico das cheias de 83 para 69 cm
+  {id:'BQ',nome:'Brusque',sensor:'DCSC-00019',lat:-27.098,lon:-48.917,base:1.5,att:3.5,alr:5,emg:6,cn:80,tp:10,k:1.84,up:'BT',alpha:0.9,lag:4,rain:['GB','BQ']},
   {id:'LM',nome:'Itajaí · Limoeiro',sensor:'DC10',lat:-27.0335,lon:-48.8614,base:3.5,att:8,alr:9,emg:10,cn:72,tp:10,k:1.4,up:'BQ',alpha:1.0,lag:3,rain:['BQ','IT']},
   {id:'IC',nome:'Itajaí · Canal Retificado',sensor:'DC03',lat:-26.9118,lon:-48.7192,base:0.4,att:1.48,alr:1.85,emg:2.5,cn:75,tp:12,k:0.45,up:'LM',alpha:1.0,lag:5,rain:['IT'],tide:0.8,tideLag:1,tideAuto:1,acu:0.5},
 ];
