@@ -6,7 +6,8 @@
  *      - Defesa Civil de Itajaí (DC01–DC11: Itajaí-Mirim, canal retificado, curso antigo, Itajaí-Açu; e Brusque, Blumenau, Rio do Sul)
  *      - Defesa Civil de SC, rede estadual (Vidal Ramos, Botuverá, Guabiruba, Gaspar, Ilhota), com série de 5 em 5 min
  *   2. Lê os pluviômetros da CEMADEN e da Defesa Civil de SC na bacia.
- *   3. Guarda o histórico em dados/historico/<estacao>.json (até 60 dias).
+ *   3. Guarda o histórico em dados/historico/<estacao>.json (até 60 dias) e, para sempre, em dados/arquivo/
+ *      (nível a cada 15 min e chuva de hora em hora, um arquivo por mês).
  *   4. Grava dados/atual.json, que o portal (index.html) lê automaticamente.
  * E serve o portal em http://localhost:8000
  *
@@ -50,10 +51,14 @@ const NOME_POR_CODIGO = { 'DCSC-00019': 'Brusque (rede DCSC)', 'PADKND': 'Blumen
 const SDC_SITE = 'https://monitoramento.defesacivil.sc.gov.br';
 const SDC_GQL = SDC_SITE + '/graphql';
 const SDC_CONSULTAS = path.join(DIR, 'consultas-sdcsc.json');
-// sensores de nível da bacia que não vêm pelo portal de Itajaí (cotas: estimativas a confirmar com a Defesa Civil)
+// Vidal Ramos e Botuverá não têm cota oficial publicada (nem a Defesa Civil de SC, nem a de Itajaí/Brusque, nem a EPAGRI).
+// As cotas abaixo são derivadas das oficiais de Brusque (3,5 / 5,0 / 6,0 m) pelas cheias medidas entre os pontos
+// (acervo-cheias.json, set–nov/2026): Brusque = 1,23 × Botuverá − 2,46 (14 cheias, R² 0,95) e
+// Botuverá = 1,63 × Vidal Ramos − 0,85 (11 cheias, R² 0,74). Ou seja: o nível que, rio acima, costuma levar Brusque a cada cota.
+// sensores de nível da bacia que não vêm pelo portal de Itajaí
 const SDC_NIVEL = {
-  'DCSC-00024': { nome: 'Vidal Ramos (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Vidal Ramos', cotas: { atencao: 3.0, alerta: 3.5, emergencia: 4.5 }, cotasEstimadas: true },
-  'DCSC-00018': { nome: 'Botuverá 1 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: { atencao: 5.5, alerta: 7.0, emergencia: 8.0 }, cotasEstimadas: true },
+  'DCSC-00024': { nome: 'Vidal Ramos (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Vidal Ramos', cotas: { atencao: 3.5, alerta: 4.25, emergencia: 4.75 }, cotasEstimadas: true },
+  'DCSC-00018': { nome: 'Botuverá 1 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: { atencao: 4.9, alerta: 6.1, emergencia: 6.9 }, cotasEstimadas: true },
   'DCSC-00027': { nome: 'Botuverá 2 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: {}, cotasEstimadas: true },
   'DCSC-00029': { nome: 'Guabiruba (SDC-SC)', rio: 'Rio Guabiruba', municipio: 'Guabiruba', cotas: {}, cotasEstimadas: true },
   'DCSC-00005': { nome: 'Gaspar (SDC-SC)', rio: 'Rio Itajaí-Açu', municipio: 'Gaspar', cotas: {}, cotasEstimadas: true },
@@ -469,6 +474,48 @@ function situacao(e) {
   const c = e.cotas || {}; if (c.atencao == null || e.nivel == null) return 'sem cota';
   return e.nivel >= c.emergencia ? 'emergência' : e.nivel >= c.alerta ? 'alerta' : e.nivel >= c.atencao ? 'atenção' : 'normal';
 }
+// ---------- Arquivo permanente ----------
+// O histórico de dados/historico guarda 60 dias. Para calibrar o modelo no futuro, o arquivo guarda tudo, para sempre,
+// em um arquivo por mês (dados/arquivo/):
+//  - nivel-AAAA-MM.json: { sensor: [[hora, nível], …] }, uma leitura bruta a cada 15 min (sem a limpeza de erros,
+//    para poder refazer a limpeza depois);
+//  - chuva-AAAA-MM.json: { pluviômetro: { nome, cidade, lat, lon, fonte, h: [[hora, chuva 1 h, chuva 24 h], …] } },
+//    a última leitura de cada hora. A CEMADEN e a Defesa Civil não deixam buscar a chuva medida no passado.
+const ARQ = path.join(DADOS, 'arquivo');
+const mesDe = t => new Date(t).toISOString().slice(0, 7);
+async function lerArq(nome) { try { return JSON.parse(await fs.readFile(path.join(ARQ, nome), 'utf8')); } catch { return {}; } }
+async function arquivar(saida, brutos) {
+  await fs.mkdir(ARQ, { recursive: true });
+  const porMes = {};   // mês → { nivel: {id: [...]}, chuva: {id: {...}} }
+  const mes = t => (porMes[mesDe(t)] ??= { nivel: {}, chuva: {} });
+  for (const [id, h] of Object.entries(brutos)) {
+    const q = new Map(); for (const p of h) if (p[1] != null && Date.parse(p[0]) > Date.now() - 6 * 3600e3) q.set(Math.floor(Date.parse(p[0]) / 9e5), p);
+    for (const p of q.values()) (mes(p[0]).nivel[id] ??= []).push([new Date(p[0]).toISOString(), p[1]]);
+  }
+  for (const g of saida.chuva || []) {
+    if (!g.hora || (g.h1 == null && g.h24 == null)) continue;
+    const c = (mes(g.hora).chuva[g.id] ??= { nome: g.nome, cidade: g.cidade, lat: g.lat ?? null, lon: g.lon ?? null, fonte: g.fonte, h: [] });
+    c.h.push([new Date(g.hora).toISOString(), g.h1 ?? null, g.h24 ?? null]);
+  }
+  for (const [m, novo] of Object.entries(porMes)) {
+    const nv = await lerArq(`nivel-${m}.json`);
+    for (const [id, l] of Object.entries(novo.nivel)) {
+      const q = new Map((nv[id] || []).map(p => [Math.floor(Date.parse(p[0]) / 9e5), p]));
+      for (const p of l) q.set(Math.floor(Date.parse(p[0]) / 9e5), p);
+      nv[id] = [...q.values()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    }
+    await fs.writeFile(path.join(ARQ, `nivel-${m}.json`), JSON.stringify(nv));
+    const ch = await lerArq(`chuva-${m}.json`);
+    for (const [id, c] of Object.entries(novo.chuva)) {
+      const v = (ch[id] ??= { ...c, h: [] }); Object.assign(v, { ...c, h: v.h });
+      const q = new Map(v.h.map(p => [Math.floor(Date.parse(p[0]) / 3600e3), p]));   // a última leitura de cada hora
+      for (const p of c.h) q.set(Math.floor(Date.parse(p[0]) / 3600e3), p);
+      v.h = [...q.values()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    }
+    await fs.writeFile(path.join(ARQ, `chuva-${m}.json`), JSON.stringify(ch));
+  }
+}
+
 async function gravarResumoEAbertos(saida, historicos) {
   const estacoes = saida.estacoes.map(e => ({ id: e.id, nome: e.nome, rio: e.rio, municipio: e.municipio, lat: e.lat, lon: e.lon,
     nivel_m: e.nivel, hora: e.hora, tendencia: e.tendencia || null, situacao: situacao(e),
@@ -520,7 +567,7 @@ function marcarFonte(saida, nome, erro) {
 }
 async function ciclo() {
   const saida = { gerado: new Date().toISOString(), estacoes: [], chuva: [], falhas: [], fontes: {} };
-  const historicos = {};
+  const historicos = {}, brutos = {};
   await fs.mkdir(DADOS, { recursive: true });
   if (!ultimo) { try { ultimo = JSON.parse(await fs.readFile(path.join(DADOS, 'atual.json'), 'utf8')); } catch {} }
   let sdc = { niveis: [], chuva: [] };
@@ -532,7 +579,7 @@ async function ciclo() {
     catch (e) { saida.falhas.push('Defesa Civil Itajaí: ' + e.message); marcarFonte(saida, 'Defesa Civil de Itajaí', e.message); }
     est = est.concat(sdc.niveis.filter(n => !est.some(e => e.id === n.id)));
     for (const e of est) {
-      const bruto = await atualizarHistorico(e);
+      const bruto = await atualizarHistorico(e); brutos[e.id] = bruto;
       const L = limparSerie(bruto), h = L.serie;
       historicos[e.id] = h;
       const corte = Date.now() - 96 * 3600e3;
@@ -569,6 +616,7 @@ async function ciclo() {
   try { saida.reprocessamento = JSON.parse(await fs.readFile(path.join(DIR, 'reprocessamento.json'), 'utf8')); } catch {}
   await fs.writeFile(path.join(DADOS, 'atual.json'), JSON.stringify(saida));
   try { await gravarResumoEAbertos(saida, historicos); } catch (e) { log('dados abertos falharam:', e.message); }
+  try { await arquivar(saida, brutos); } catch (e) { log('arquivo permanente falhou:', e.message); }
   ultimo = saida;
   log(`coleta: ${saida.estacoes.length} sensores de nível, ${saida.chuva.length} pluviômetros` + (saida.falhas.length ? ` | falhas: ${saida.falhas.join('; ')}` : ''));
 }

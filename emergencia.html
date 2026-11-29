@@ -120,7 +120,7 @@ fetch('dados/resumo.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).th
   const by=Object.fromEntries(j.estacoes.map(e=>[e.id,e]));
   document.getElementById('rios').innerHTML=PONTOS.filter(p=>by[p[0]]).map(([id,n,rio])=>{ const e=by[id], c=COR[e.situacao]||'#64748b',
       min=Math.round((Date.now()-Date.parse(e.hora))/60e3), t={subindo:'▲ subindo',descendo:'▼ descendo',estavel:'■ estável'}[e.tendencia]||'';
-    return `<div class="rio" style="--c:${c}"><div><b>${n}</b><small>${rio} · ${min<90?'há '+min+' min':'leitura atrasada'}${t?' · '+t:''}</small></div><div><div class="n">${fmt(e.nivel_m)} m</div><div class="s">${e.situacao==='sem cota'?'':e.situacao}${e.cotas_estimadas&&e.situacao!=='sem cota'?' (cota estimada)':''}</div></div></div>`; }).join('');
+    return `<div class="rio" style="--c:${c}"><div><b>${n}</b><small>${rio} · ${min<90?'há '+min+' min':'leitura atrasada'}${t?' · '+t:''}</small></div><div><div class="n">${fmt(e.nivel_m)} m</div><div class="s">${e.situacao==='sem cota'?'':e.situacao}${e.cotas_estimadas&&e.situacao!=='sem cota'?' (cota derivada)':''}</div></div></div>`; }).join('');
   document.getElementById('hora').textContent='Coleta de '+new Date(j.gerado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · atualiza a cada 15 min.';
 }).catch(()=>{ document.getElementById('rios').innerHTML='<p class="muted">Não foi possível carregar os níveis agora. Veja o portal da Defesa Civil ou ligue 199.</p>'; });
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -6,8 +6,9 @@
  */
 /* ============================ CONFIGURAÇÃO ============================ */
 const DEFAULT_CHAIN=[
-  {id:'VR',nome:'Vidal Ramos',sensor:'DCSC-00024',lat:-27.3855,lon:-49.3581,base:2.5,att:3,alr:4,emg:5,cn:68,tp:6,k:2.0,up:null,alpha:0,lag:0,rain:['CAB','VR']},
-  {id:'BT',nome:'Botuverá',sensor:'DCSC-00018',lat:-27.1862,lon:-49.1206,base:3.0,att:4,alr:5.5,emg:7,cn:70,tp:8,k:2.0,up:'VR',alpha:0.8,lag:6,rain:['BT']},
+  // VR e BT: cotas derivadas das oficiais de Brusque pelas cheias medidas (ver SDC_NIVEL em coletor.mjs)
+  {id:'VR',nome:'Vidal Ramos',sensor:'DCSC-00024',lat:-27.3855,lon:-49.3581,base:2.5,att:3.5,alr:4.25,emg:4.75,cn:68,tp:6,k:2.0,up:null,alpha:0,lag:0,rain:['CAB','VR']},
+  {id:'BT',nome:'Botuverá',sensor:'DCSC-00018',lat:-27.1862,lon:-49.1206,base:3.0,att:4.9,alr:6.1,emg:6.9,cn:70,tp:8,k:2.0,up:'VR',alpha:0.8,lag:6,rain:['BT']},
   // BQ: CN e k calibrados em nov/2026 com o teste dos últimos 90 dias (calibrar.mjs): erro do pico das cheias de 83 para 69 cm
   {id:'BQ',nome:'Brusque',sensor:'DCSC-00019',lat:-27.098,lon:-48.917,base:1.5,att:3.5,alr:5,emg:6,cn:80,tp:10,k:1.84,up:'BT',alpha:0.9,lag:4,rain:['GB','BQ']},
   {id:'LM',nome:'Itajaí · Limoeiro',sensor:'DC10',lat:-27.0335,lon:-48.8614,base:3.5,att:8,alr:9,emg:10,cn:72,tp:10,k:1.4,up:'BQ',alpha:1.0,lag:3,rain:['BQ','IT']},

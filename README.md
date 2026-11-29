@@ -10,6 +10,7 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 |---|---|
 | Nível: Vidal Ramos, Botuverá, Guabiruba, Gaspar, Ilhota | Defesa Civil de SC (rede estadual) |
 | Nível: DC01–DC11 em Itajaí, Brusque, Blumenau, Rio do Sul (com cotas oficiais) | Defesa Civil de Itajaí |
+| Cotas de Vidal Ramos e Botuverá (sem cota oficial publicada) | Derivadas das cotas oficiais de Brusque pelas cheias medidas: Botuverá 4,9 / 6,1 / 6,9 m e Vidal Ramos 3,5 / 4,25 / 4,75 m (ver `SDC_NIVEL` em `coletor.mjs`) |
 | Chuva medida | CEMADEN e Defesa Civil de SC |
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
 | Maré modelada | Open-Meteo Marine |
@@ -24,6 +25,8 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 ## Como funciona online
 
 O GitHub Actions (`.github/workflows/coletar.yml`) roda `node coletor.mjs --uma-vez` a cada 15 minutos. O histórico dos sensores (até 60 dias) fica no ramo `dados`, e o site é publicado no GitHub Pages. Cada execução agenda a próxima, porque o cron do GitHub é pouco confiável.
+
+O ramo `dados` também guarda um arquivo permanente em `arquivo/`, que nunca expira. Há um arquivo por mês: `nivel-AAAA-MM.json`, com a leitura bruta de cada sensor a cada 15 min, e `chuva-AAAA-MM.json`, com a chuva de 1 h e de 24 h de cada pluviômetro, de hora em hora. A CEMADEN e a Defesa Civil não deixam buscar a chuva medida no passado, então esse arquivo é a única forma de ter esse histórico para calibrar o modelo.
 
 As cheias encontradas no histórico ficam guardadas em `dados/propagacao.json`, que não expira. Esse arquivo registra quantas horas o pico leva de um ponto ao próximo, e a previsão usa esses tempos medidos.
 

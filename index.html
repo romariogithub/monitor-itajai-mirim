@@ -642,7 +642,7 @@ function renderHeader(){
   if(LIVE){ const nc=(LIVE.chuva||[]).filter(g=>gaugeHourly(g)).length;
     bannerOn.style.display='block';
     bannerOn.innerHTML=`● <b>Dados ao vivo:</b> ${nf} sensores de nível em toda a bacia do Itajaí (${(()=>{ const c={}; for(const e of LIVE.estacoes) c[fonteCurta(e)]=(c[fonteCurta(e)]||0)+1; return Object.entries(c).map(([f,n])=>`${f}: ${n}`).join(' · '); })()}) e ${nc} pluviômetros (CEMADEN e Defesa Civil de SC). `+
-      `Vidal Ramos e Botuverá ainda não têm cotas oficiais publicadas: as usadas aqui são estimativas. `+
+      `Vidal Ramos e Botuverá não têm cotas oficiais publicadas: as usadas aqui são derivadas das cotas oficiais de Brusque, pelo nível que, nas cheias medidas, levou Brusque a cada cota. `+
       (LIVE.falhas?.length?`<br>⚠ Falha na última coleta: ${LIVE.falhas.join('; ')}`:'')+
       `<br><span style="opacity:.8">A previsão é experimental e não substitui os boletins da Defesa Civil (199).</span>`; }
 }
@@ -781,7 +781,7 @@ function renderPontos(){
       fc=mx[1]<=nivel+0.02?`Próx. 24 h: <b>sem subida prevista</b>`:`Próx. 24 h: máx <b class="${sp!=='ok'&&sp!=='na'?'st-'+sp:''}">${fmt(mx[1])} m</b> ${quando.toDateString()===new Date().toDateString()?'às':'amanhã às'} ${quando.getHours()}h`;
       if(!p.id) fc+=' <span title="estimativa pela onda que desce o Itajaí-Açu (Blumenau → Gaspar → Ilhota) e pela maré">ⓘ</span>'; }
     else fc='Próx. 24 h: sem previsão para este ponto';
-    const tag=!c.oficial&&st!=='na'?' <span class="muted" title="cota estimada, a confirmar com a Defesa Civil">*</span>':'';
+    const tag=!c.oficial&&st!=='na'?' <span class="muted" title="cota derivada das cotas oficiais de Brusque pelas cheias medidas; não é oficial">*</span>':'';
     return `<button class="st-card pt" style="--c:${ST_COLOR[st]}" onclick="openFicha('${p.sensor}')" aria-label="Abrir ficha de ${p.nome}">
       <span class="hd"><span class="loc">${p.rio} · ${p.mun}</span>${wxAgora(k)}</span>
       <span class="tt">${p.nome}</span>
@@ -863,7 +863,7 @@ function renderStations(){
       <td><span class="tag bg-${st}">${ST_LABEL[st]}</span></td>
       <td class="${f.rate6>0.05?'st-alert':f.rate6>0?'st-warn':'st-ok'}">${f.rate6>=0?'▲ +':'▼ '}${fmt(f.rate6*100,0)} cm/h</td>
       <td><span class="tag bg-${sp}">${fmt(f.peak)} m · ${f.peakH} h</span></td>
-      <td class="muted">${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} ${f.c.oficial?'· oficial':'· estimada'}</td></tr>`; }
+      <td class="muted">${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} ${f.c.oficial?'· oficial':'· derivada de Brusque'}</td></tr>`; }
   tblSt.innerHTML=h;
 }
 function renderTravel(){
@@ -1005,7 +1005,7 @@ function renderCards(){
     return `<button class="st-card${saude(e).nv==='crit'?' ruim':''}" style="--c:${col}" onclick="openFicha('${e.id}')" aria-label="Abrir ficha de ${e.nome}">
       <span class="loc">${e.municipio||''} · ${prefixo}${e.id}</span>
       <span class="tt">${e.nome.replace(/\s*\((SDC-SC|rede DCSC)\)/,'')}</span>
-      <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas estimadas">*</span>':''}</span>
+      <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas derivadas das oficiais de Brusque pelas cheias medidas; não são oficiais">*</span>':''}</span>
       ${e.barragem?'<span class="muted small">Nível do reservatório da barragem</span>':e.referencia==='altitude'?'<span class="muted small" title="Este sensor informa o nível em metros acima do nível do mar. Vale a variação, não o número.">Nível em altitude (m acima do mar)</span>':''}
       <span class="nums"><span><small>Nível</small><b>${fmt(e.nivel)}<span>m</span></b>${tr?`<span class="trend ${tr[1]}" title="${tr[2]}">${tr[0]}</span>`:''}</span>
         <span><small>Chuva 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
@@ -1044,9 +1044,9 @@ function renderFicha(){
         <p class="muted small" style="margin:10px 0 0">Pluviômetro: ${gi.how} · ${g.fonte}. Os acumulados se sobrepõem: o de 24 h já inclui a última hora, por isso não se somam.</p>`
       :'<p class="muted small">Não há pluviômetro com leitura recente perto desta estação.</p>'}</div>
     ${CHEIAS[e.id]?`<div class="box"><h4>Comparação com cheias históricas</h4><div>${barrasHist(e.id)}</div></div>`:''}
-    <div class="box"><h4>Cotas ${temCota?(e.cotasEstimadas?'estimadas':'oficiais'):''} de nível</h4>
+    <div class="box"><h4>Cotas ${temCota?(e.cotasEstimadas?'derivadas':'oficiais'):''} de nível</h4>
       ${temCota?`<div class="cotas"><span class="st-warn">Atenção · <b>${fmt(c.att)} m</b></span><span class="st-alert">Alerta · <b>${fmt(c.alr)} m</b></span><span class="st-crit">Emergência · <b>${fmt(c.emg)} m</b></span></div>
-        ${e.cotasEstimadas?'<p class="muted small" style="margin:8px 0 0">Estimadas a partir de registros de imprensa. Confirme com a Defesa Civil.</p>':''}`
+        ${e.cotasEstimadas?'<p class="muted small" style="margin:8px 0 0">Não há cota oficial publicada para este ponto. Estas são derivadas das cotas oficiais de Brusque: é o nível que, nas cheias medidas, levou Brusque a cada cota. Em dúvida, ligue 199.</p>':''}`
       :'<p class="muted small" style="margin:0">A Defesa Civil não publica cotas para este ponto. O nível usa uma referência própria do sensor.</p>'}</div>
     <p class="muted small" style="margin:14px 0 0">Fonte: ${e.fonte}. Em emergência ligue <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</p>`;
   if(pts.length>1){
