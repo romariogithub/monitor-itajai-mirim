@@ -19,7 +19,7 @@
 <script src="river.js"></script>
 <script src="modelo.js"></script>
 <style>
-:root{--bg:#0b1220;--panel:#111a2e;--panel2:#162238;--line:#24324d;--txt:#e6edf7;--mut:#8ea0bd;--ok:#22c55e;--warn:#eab308;--alert:#f97316;--crit:#ef4444;--acc:#38bdf8}
+:root{--bg:#0b1220;--panel:#111a2e;--panel2:#162238;--line:#24324d;--txt:#e6edf7;--mut:#8ea0bd;--ok:#22c55e;--warn:#eab308;--alert:#f97316;--crit:#ef4444;--acc:#38bdf8;--erro:#a78bfa}
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0d1730,#0b1220);position:sticky;top:0;z-index:1000;flex-wrap:wrap}
@@ -207,7 +207,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .banner.off{background:#2a1f05;border:1px solid #806014;color:#fde68a}
 /* acerto da previsão */
 .ac-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px}
-@media(max-width:1100px){.ac-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.ac-grid{grid-template-columns:minmax(0,1fr)}}
 .ac-ev{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:var(--bg)}
 .ac-ev .t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ac-ev .ln{font-size:12.5px;color:var(--mut);margin-top:3px}
@@ -223,10 +223,13 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 /* saúde dos dados */
 .src-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .src-row .dot{flex:none;margin:0}
-.src-row .er{color:var(--warn);font-size:12px}
+.src-row .er{color:var(--erro);font-size:12px}
 .cmp{display:inline-block;width:60px;height:6px;border-radius:3px;background:rgba(255,255,255,.06);vertical-align:middle;margin-right:6px;overflow:hidden}
 .cmp i{display:block;height:100%;background:var(--ok)}
-.st-card .hl{font-size:11.5px;color:var(--warn)}
+.st-card .hl{font-size:11.5px;color:var(--warn)} .st-card .hl.crit{color:var(--erro);font-weight:600} .st-card .hl.info{color:var(--mut)}
+.st-card.ruim{opacity:.8;border-color:#5b4a8a;border-top-color:var(--erro);border-style:dashed}
+.prob-tg{margin-left:8px;font-size:12px;padding:4px 10px;border-color:#5b4a8a;color:#ddd6fe;background:#241c3d}.prob-tg.on{background:#3b2f63;border-color:var(--erro);color:#fff}
+.banner.erro{background:#1e1833;border:1px solid #5b4a8a;color:#ddd6fe}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fx .card{opacity:1;transform:none}}
 </style>
 <script>document.documentElement.classList.add('fx')</script>
@@ -333,7 +336,8 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 
   <div class="card s12">
     <h2>Estações ao vivo <span class="row note"><span class="chips" id="stFilter">
-      <button data-f="all" class="on">Todas</button><button data-f="mirim">Itajaí-Mirim</button><button data-f="acu">Itajaí-Açu</button><button data-f="alto">Alto Vale</button><button data-f="outros">Afluentes</button><button data-f="barr">Barragens</button></span></span></h2>
+      <button data-f="all" class="on">Todas</button><button data-f="mirim">Itajaí-Mirim</button><button data-f="acu">Itajaí-Açu</button><button data-f="alto">Alto Vale</button><button data-f="outros">Afluentes</button><button data-f="barr">Barragens</button></span><button id="bProb" class="prob-tg" onclick="verProb=!verProb;renderCards()" style="display:none"></button></span></h2>
+    <div id="probNota" class="banner erro" style="display:none;margin-bottom:10px"></div>
     <div id="stCards" class="st-grid"></div>
     <details class="tbl-more"><summary>Ver todas em tabela</summary><div class="scroll"><table id="tblLive"></table></div></details>
   </div>
@@ -494,7 +498,7 @@ function paintMap(){
   for(const e of LIVE?.estacoes||[]){ if(CH.some(s=>s.sensor===e.id)||e.lat==null) continue;
     const st=statusC(cotasSensor(e),e.nivel), isAcu=ACU_IDS.includes(e.id);
     L.circleMarker([e.lat,e.lon],{bubblingMouseEvents:false,radius:isAcu?7:5,color:'#fff',weight:1.5,fillColor:ST_COLOR[st],fillOpacity:1}).addTo(stLayer)
-      .bindPopup(`<b>${e.id} · ${e.nome}</b><br>${e.rio}<br>Nível: <b>${fmt(e.nivel)} m</b> às ${hm(e.hora)} (${e.tendencia||'—'})<br>Cotas oficiais: ${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)} m<br><span class="muted">${e.fonte}</span>${TIDAL.has(e.id)?'<br><i>Sensor com influência de maré</i>':''}<br><a href="#" onclick="openFicha('${e.id}');return false">Abrir ficha da estação →</a>`)
+      .bindPopup(`<b>${e.id} · ${e.nome}</b><br>${e.rio}<br>Nível: <b>${fmt(e.nivel)} m</b> às ${hm(e.hora)} (${({subindo:'subindo',descendo:'descendo',estavel:'estável'})[e.tendencia]||'—'})<br>Cotas oficiais: ${fmt(e.cotas.atencao)} / ${fmt(e.cotas.alerta)} / ${fmt(e.cotas.emergencia)} m<br><span class="muted">${e.fonte}</span>${TIDAL.has(e.id)?'<br><i>Sensor com influência de maré</i>':''}<br><a href="#" onclick="openFicha('${e.id}');return false">Abrir ficha da estação →</a>`)
       .bindTooltip(isAcu?e.nome.replace(/^Rio Itaja.-A.u.? ?[-–] ?/,'Açu · '):e.id,{permanent:isAcu,direction:'right',offset:[8,0],className:'lbl'}); }
   // chuva
   for(const p of RAIN_PTS){ const a=rain.byPt[p.id],i0=rain.i0, f24=sum(a.slice(i0+1,i0+25)), f72=sum(a.slice(i0+1,i0+73)), p72=sum(a.slice(Math.max(0,i0-71),i0+1));
@@ -643,12 +647,12 @@ function spin3d(on){ if(on===undefined) on=!m3dSpin; m3dSpin=on; if(typeof bSpin
 /* ============================ UI ============================ */
 function renderHeader(){
   const n=LIVE?.estacoes?.length||0, nf=(LIVE?.estacoes||[]).filter(fresh).length, g=LIVE?.gerado?Date.now()-Date.parse(LIVE.gerado):null;
-  liveDot.style.background=!LIVE?'#ef4444':g>30*60e3?'#eab308':'#22c55e';
+  liveDot.style.background=!LIVE?'#a78bfa':g>30*60e3?'#eab308':'#22c55e';
   liveTxt.textContent=!LIVE?'coletor offline':`${nf}/${n} ao vivo · coleta ${hm(LIVE.gerado)}`;
   bannerOff.style.display=LIVE?'none':'block';
   if(LIVE){ const nc=(LIVE.chuva||[]).filter(g=>gaugeHourly(g)).length;
     bannerOn.style.display='block';
-    bannerOn.innerHTML=`● <b>Dados ao vivo:</b> ${nf} sensores de nível (Defesa Civil de SC: Vidal Ramos, Botuverá, Brusque, Guabiruba, Gaspar, Ilhota, Rio do Sul; Defesa Civil de Itajaí: DC01–DC11; AlertaBlu: Blumenau) e ${nc} pluviômetros (CEMADEN e Defesa Civil de SC). `+
+    bannerOn.innerHTML=`● <b>Dados ao vivo:</b> ${nf} sensores de nível em toda a bacia do Itajaí (${(()=>{ const c={}; for(const e of LIVE.estacoes) c[fonteCurta(e)]=(c[fonteCurta(e)]||0)+1; return Object.entries(c).map(([f,n])=>`${f}: ${n}`).join(' · '); })()}) e ${nc} pluviômetros (CEMADEN e Defesa Civil de SC). `+
       `Vidal Ramos e Botuverá ainda não têm cotas oficiais publicadas: as usadas aqui são estimativas. `+
       (LIVE.falhas?.length?`<br>⚠ Falha na última coleta: ${LIVE.falhas.join('; ')}`:'')+
       `<br><span style="opacity:.8">A previsão é experimental e não substitui os boletins da Defesa Civil (199).</span>`; }
@@ -859,7 +863,7 @@ function renderETA(){
   const acu=ACU.DC02, blu=ACU.PADKND;
   influ.innerHTML=
     `<div style="padding:4px 0">🌊 <b>Maré</b>: β = ${fmt(tf.b)} m/m, atraso ${tf.lag} h ${TIDEFIT&&byId('IC').tideAuto&&TIDEFIT.r2>0.4?`<span class="muted">(calibrado com o DC03, R² = ${fmt(TIDEFIT.r2)})</span>`:'<span class="muted">(valor manual)</span>'}</div>`+
-    `<div style="padding:4px 0">↩️ <b>Itajaí-Açu</b>: ${acu?`centro ${fmt(acu.e.nivel)} m`:'sem leitura'}${blu?` · Blumenau ${fmt(blu.e.nivel)} m (${blu.e.tendencia||'—'})`:''}. Represamento previsto no canal: <b>${bwMax>=0?'+':''}${fmt(byId('IC').acu*bwMax)} m</b> em 48 h.</div>`+
+    `<div style="padding:4px 0">↩️ <b>Itajaí-Açu</b>: ${acu?`centro ${fmt(acu.e.nivel)} m`:'sem leitura'}${blu?` · Blumenau ${fmt(blu.e.nivel)} m (${({subindo:'subindo',descendo:'descendo',estavel:'estável'})[blu.e.tendencia]||'—'})`:''}. Represamento previsto no canal: <b>${bwMax>=0?'+':''}${fmt(byId('IC').acu*bwMax)} m</b> em 48 h.</div>`+
     `<div style="padding:4px 0">🌧️ <b>Chuva</b>: ${Object.values(rain.obsN).reduce((a,b)=>a+b,0)} pluviômetros (CEMADEN e DC-SC) usados nas últimas 72 h.</div>`;
 }
 function renderStations(){
@@ -942,16 +946,20 @@ const idade=min=>min<60?Math.round(min)+' min':min<48*60?Math.round(min/60)+' h'
 function saude(e){
   const age=(Date.now()-Date.parse(e.hora))/60e3, s24=(e.serie||[]).filter(p=>p[1]!=null&&Date.parse(p[0])>Date.now()-24*3600e3);
   const comp=Math.min(100,Math.round(s24.length/96*100)), avisos=[]; let nv='ok';
-  if(age>180){ avisos.push('sem leitura há '+idade(age)); nv='crit'; } else if(age>60){ avisos.push('leitura atrasada '+idade(age)); nv='warn'; }
+  const q=e.qualidade||{};
+  if(q.atualInvalida){ avisos.push(`a leitura de agora (${fmt(q.nivelBruto)} m) é erro do sensor; mostrando a última válida`); nv='crit'; }
+  if(age>180){ avisos.push('sem leitura há '+idade(age)); nv='crit'; } else if(age>60){ avisos.push('leitura atrasada '+idade(age)); if(nv==='ok') nv='warn'; }
+  if(q.removidas24){ avisos.push(`${q.removidas24} leitura${q.removidas24>1?'s':''} com erro descartada${q.removidas24>1?'s':''} em 24 h (${q.motivo})`); if(nv==='ok') nv='warn'; }
   const u12=serieDesde(e,12).map(p=>p[1]);
   if(u12.length>=24&&Math.max(...u12)-Math.min(...u12)<0.001){ avisos.push('valor parado há 12 h (sensor travado?)'); if(nv==='ok') nv='warn'; }
   for(let i=1;i<s24.length;i++){ const d=Math.abs(s24[i][1]-s24[i-1][1]), dt=(Date.parse(s24[i][0])-Date.parse(s24[i-1][0]))/60e3;
     if(d>1&&dt<=30){ avisos.push(`salto suspeito de ${fmt(d)} m em ${fmtDH(s24[i][0])}`); if(nv==='ok') nv='warn'; break; } }
-  if(comp<60&&age<=60){ avisos.push(`só ${comp}% das leituras em 24 h`); if(nv==='ok') nv='warn'; }
+  if(s24.length<12&&age<=60) avisos.push('estação nova no portal: histórico sendo montado');
+  else if(comp<60&&age<=60){ avisos.push(`só ${comp}% das leituras em 24 h`); if(nv==='ok') nv='warn'; }
   return {age,comp,avisos,nv};
 }
 function renderSaude(){
-  const F=LIVE?.fontes||{}, cor={ok:'#22c55e',warn:'#eab308',crit:'#ef4444'};
+  const F=LIVE?.fontes||{}, cor={ok:'#22c55e',warn:'#eab308',crit:'#a78bfa'};   // lilás = problema de dado (vermelho é só nível do rio)
   saudeFontes.innerHTML=Object.keys(F).length?Object.entries(F).map(([n,f])=>{ const m=f.ok?(Date.now()-Date.parse(f.ok))/60e3:null, st=f.erro?'crit':m!=null&&m>40?'warn':'ok';
     return `<div class="src-row"><span class="dot" style="background:${cor[st]}"></span><span style="flex:1">${n}</span><span class="muted small">${f.erro?`<span class="er">falhando desde ${fmtDH(f.falhaDesde)}</span>${f.ok?' · último ok '+fmtDH(f.ok):''}`:'ok · '+(m<1?'agora':'há '+idade(m))}</span></div>`; }).join('')
     :'<p class="muted small">O coletor ainda não informou o estado das fontes.</p>';
@@ -1013,14 +1021,22 @@ function spark(e,col){
     <line x1="0" y1="44" x2="200" y2="44" stroke="#24324d" stroke-dasharray="3 3"/><path d="${d}L${lx.toFixed(1)} 44L4 44Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${col}" stroke-width="1.7" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
     <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.6" fill="${col}"/></svg>`;
 }
+// Sensores com problema grave (sem leitura há mais de 3 h ou com a leitura de agora errada) ficam ocultos;
+// o botão "com problema" mostra todos, cada um com o motivo.
+let verProb=false;
 function renderCards(){
   if(!LIVE){ stCards.innerHTML='<p class="muted">Dados ao vivo indisponíveis no momento.</p>'; return; }
-  const lst=[...LIVE.estacoes].filter(e=>stFilt==='all'||grupo(e)===stFilt)
+  const todos=[...LIVE.estacoes].filter(e=>stFilt==='all'||grupo(e)===stFilt)
     .sort((a,b)=>ordemSt(a)-ordemSt(b)||a.nome.localeCompare(b.nome,'pt-BR'));
+  const prob=todos.filter(e=>saude(e).nv==='crit'), lst=verProb?todos:todos.filter(e=>saude(e).nv!=='crit');
+  bProb.style.display=prob.length?'':'none'; bProb.classList.toggle('on',verProb);
+  bProb.textContent=verProb?`Ocultar ${prob.length} com problema`:`🔧 ${prob.length} com problema (ocultos)`;
+  probNota.style.display=verProb&&prob.length?'':'none';
+  probNota.innerHTML=`🔧 Os sensores com borda tracejada lilás estão com problema e os números deles não são confiáveis agora: ${prob.map(e=>e.nome.replace(/\s*\((SDC-SC|rede DCSC|AlertaBlu)\)/,'')).join(', ')}.`;
   stCards.innerHTML=lst.map(e=>{
     const st=statusC(cotasSensor(e),e.nivel), col=ST_COLOR[st], g=gaugeFor(e)?.g, age=(Date.now()-Date.parse(e.hora))/60e3, tr=TREND[e.tendencia];
     const prefixo=e.id.startsWith('DC')&&!e.id.startsWith('DCSC')?'ITJ-':'';
-    return `<button class="st-card" style="--c:${col}" onclick="openFicha('${e.id}')" aria-label="Abrir ficha de ${e.nome}">
+    return `<button class="st-card${saude(e).nv==='crit'?' ruim':''}" style="--c:${col}" onclick="openFicha('${e.id}')" aria-label="Abrir ficha de ${e.nome}">
       <span class="loc">${e.municipio||''} · ${prefixo}${e.id}</span>
       <span class="tt">${e.nome.replace(/\s*\((SDC-SC|rede DCSC)\)/,'')}</span>
       <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas estimadas">*</span>':''}</span>
@@ -1028,7 +1044,7 @@ function renderCards(){
       <span class="nums"><span><small>Nível</small><b>${fmt(e.nivel)}<span>m</span></b>${tr?`<span class="trend ${tr[1]}" title="${tr[2]}">${tr[0]}</span>`:''}</span>
         <span><small>Chuva 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
       <span class="when ${age>60?'late':''}">${fmtDH(e.hora)}${age>60?` · leitura atrasada (${idade(age)})`:''}</span>
-      ${(()=>{ const a=saude(e).avisos.filter(x=>!/atrasada|sem leitura/.test(x)); return a.length?`<span class="hl">⚠ ${a[0]}</span>`:''; })()}
+      ${(()=>{ const sd=saude(e); if(sd.nv==='crit') return `<span class="hl crit">🔧 Com problema: ${sd.avisos[0]}</span>`; const a=sd.avisos.filter(x=>!/atrasada|sem leitura/.test(x)); return a.length?`<span class="hl${/montado/.test(a[0])?' info':''}">${/montado/.test(a[0])?'ⓘ':'⚠'} ${a[0]}</span>`:''; })()}
       ${spark(e,col)}
       <span class="ft"><span>${fonteCurta(e)}</span><span>Nível · últimas 12 h</span></span></button>`; }).join('')||'<p class="muted">Nenhuma estação neste grupo.</p>';
 }

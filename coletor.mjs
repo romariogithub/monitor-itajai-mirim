@@ -73,7 +73,7 @@ const SDC_RIO = {
   'DCSC-00007': 'Rio do Testo', 'DCSC-00062': 'Rio Luiz Alves', 'DCSC-00035': 'Rio Trombudo', 'DCSC-00014': 'Rio Trombudo',
 };
 const BARRAGENS = { 'DCSC-00038': 'Barragem Sul (Ituporanga)', 'DCSC-00040': 'Barragem Oeste (Taió)' };
-const SDC_HIST_EXTRA_MAX = 6;          // estações fora da cadeia que buscam a série completa por coleta
+const SDC_HIST_EXTRA_MAX = 12;         // estações fora da cadeia que buscam a série completa por coleta
 const SDC_HIST_EXTRA_MS = 3 * 3600e3;  // de quanto em quanto tempo cada uma busca de novo
 const CEMADEN_URL ='https://resources.cemaden.gov.br/graficos/interativo/getJson2.php?uf=SC';
 const CIDADES_BACIA = /VIDAL RAMOS|BOTUVER|GUABIRUBA|BRUSQUE|ITAJA|GASPAR|ILHOTA|PRESIDENTE NEREU|BLUMENAU|NAVEGANTES/;
@@ -191,16 +191,21 @@ async function coletarSdc() {
   // os demais, no máximo SDC_HIST_EXTRA_MAX por coleta, cada um a cada 3 h. No intervalo, a série deles é
   // montada com a leitura de cada coleta.
   let buscaHist = {}; try { buscaHist = JSON.parse(await fs.readFile(path.join(HIST, '_busca-sdc.json'), 'utf8')); } catch {}
-  let extras = 0, consultasFeitas = 0;
+  let extras = 0; const feitas = [Date.now()];   // horários das consultas (a primeira foi a lista de estações)
   const ordem = [...niveis].sort((a, b) => (a.meta.extra ? 1 : 0) - (b.meta.extra ? 1 : 0) || (buscaHist[a.codigo] || 0) - (buscaHist[b.codigo] || 0));
   for (const n of ordem) {
     // série recente (5 em 5 min): 96 h na primeira vez, depois só as últimas 6 h
-    let ultimo = null; try { const h = JSON.parse(await fs.readFile(path.join(HIST, n.codigo + '.json'), 'utf8')); ultimo = h.at(-1)?.[0]; } catch {}
-    const ini = ultimo ? Math.max(Date.parse(ultimo) - 3600e3, Date.now() - 6 * 3600e3) : Date.now() - 96 * 3600e3;
+    // histórico curto (estação nova ou que ficou sem série): busca 96 h; senão, só o que falta (até 6 h)
+    let ultimo = null, curto = true;
+    try { const h = JSON.parse(await fs.readFile(path.join(HIST, n.codigo + '.json'), 'utf8')); ultimo = h.at(-1)?.[0];
+      curto = h.filter(p => Date.parse(p[0]) > Date.now() - 24 * 3600e3).length < 60; } catch {}
+    const ini = ultimo && !curto ? Math.max(Date.parse(ultimo) - 3600e3, Date.now() - 6 * 3600e3) : Date.now() - 96 * 3600e3;
     let serie = [];
     const buscar = !n.meta.extra || (extras < SDC_HIST_EXTRA_MAX && Date.now() - (buscaHist[n.codigo] || 0) > SDC_HIST_EXTRA_MS);
     if (buscar) try {
-      if (consultasFeitas++ >= 12) await new Promise(r => setTimeout(r, 4500));   // mantém abaixo do limite da API
+      // no máximo 14 consultas em qualquer janela de 60 s (a API recusa a 16ª)
+      while (feitas.filter(t => Date.now() - t < 60e3).length >= 14) await new Promise(r => setTimeout(r, 1000));
+      feitas.push(Date.now());
       if (n.meta.extra) extras++;
       const h = await gql('historic', { stationCode: n.codigo, startDate: isoParaSdc(n.meta.extra ? Math.min(ini, Date.now() - 6 * 3600e3) : ini), endDate: isoParaSdc(Date.now()) });
       serie = (h.historic?.items || []).filter(p => p.rio_nivel_arbitrario != null).map(p => [sdcParaISO(p.ts), p.rio_nivel_arbitrario]);
@@ -218,6 +223,41 @@ async function coletarSdc() {
 }
 
 // ---------- Histórico ----------
+// Leituras que o sensor manda com erro. O histórico bruto continua guardado; o site e o modelo usam a série limpa.
+//  1. valores impossíveis (abaixo de −3 m ou acima de 30 m, exceto nos sensores que medem em altitude);
+//  2. quedas bruscas (mais de 0,8 m em até 30 min) que depois voltam ao nível anterior, ou que ficam paradas
+//     num mesmo valor: é o sensor fora d'água ou mandando o valor de erro (ex.: DC02 caindo para −1,17 m);
+//  3. ponto isolado fora da curva (mais de 0,5 m acima ou abaixo dos dois vizinhos, que concordam entre si).
+function limparSerie(h) {
+  const T = p => Date.parse(p[0]), vals = h.map(p => p[1]).filter(v => v != null).sort((a, b) => a - b);
+  const alt = vals.length && vals[vals.length >> 1] > 30;
+  const fora = new Set(), motivo = new Set();
+  h.forEach((p, i) => { if (p[1] == null || (!alt && (p[1] < -3 || p[1] > 30))) { fora.add(i); motivo.add('valor impossível'); } });
+  const idx = h.map((_, i) => i).filter(i => !fora.has(i));
+  let ult = -1;   // última leitura válida
+  for (let k = 0; k < idx.length; k++) {
+    const i = idx[k]; if (ult < 0) { ult = i; continue; }
+    const d = h[i][1] - h[ult][1], dt = (T(h[i]) - T(h[ult])) / 60e3;
+    if (d < -0.8 && dt <= 30) {
+      const ref = h[ult][1]; let m = k;
+      while (m < idx.length && T(h[idx[m]]) - T(h[i]) <= 24 * 3600e3 && h[idx[m]][1] < ref - 0.5) m++;
+      const voltou = m < idx.length && h[idx[m]][1] >= ref - 0.5, seg = idx.slice(k, m).map(j => h[j][1]);
+      if (voltou || (seg.length >= 3 && Math.max(...seg) - Math.min(...seg) < 0.05)) {
+        for (let q = k; q < m; q++) fora.add(idx[q]);
+        motivo.add('queda brusca com valor de erro'); k = m - 1; continue;
+      }
+    }
+    const nx = idx[k + 1];
+    if (nx != null && Math.abs(d) > 0.5 && Math.abs(h[nx][1] - h[i][1]) > 0.5 && Math.abs(h[nx][1] - h[ult][1]) < 0.3 && dt <= 30 && (T(h[nx]) - T(h[i])) / 60e3 <= 30) {
+      fora.add(i); motivo.add('ponto isolado fora da curva'); continue;
+    }
+    ult = i;
+  }
+  const corte = Date.now() - 24 * 3600e3;
+  return { serie: h.filter((_, i) => !fora.has(i)), removidas24: [...fora].filter(i => T(h[i]) >= corte).length,
+    atualInvalida: h.length > 0 && fora.has(h.length - 1), motivo: [...motivo].join(', ') };
+}
+
 async function atualizarHistorico(est) {
   await fs.mkdir(HIST, { recursive: true });
   const f = path.join(HIST, est.id.replace(/[^\w-]/g, '_') + '.json');
@@ -492,10 +532,17 @@ async function ciclo() {
     catch (e) { saida.falhas.push('Defesa Civil Itajaí: ' + e.message); marcarFonte(saida, 'Defesa Civil de Itajaí', e.message); }
     est = est.concat(sdc.niveis.filter(n => !est.some(e => e.id === n.id)));
     for (const e of est) {
-      const h = await atualizarHistorico(e);
+      const bruto = await atualizarHistorico(e);
+      const L = limparSerie(bruto), h = L.serie;
       historicos[e.id] = h;
       const corte = Date.now() - 96 * 3600e3;
       const { serie12h, ...resto } = e;
+      if (L.removidas24) resto.qualidade = { removidas24: L.removidas24, motivo: L.motivo };
+      if (L.atualInvalida) {   // a leitura de agora é erro do sensor: mostra a última válida e avisa
+        const u = h.at(-1);
+        resto.qualidade = { ...resto.qualidade, atualInvalida: true, nivelBruto: e.nivel };
+        resto.nivel = u ? u[1] : null; resto.hora = u ? u[0] : e.hora; resto.tendencia = null;
+      }
       // para o site basta uma leitura a cada 15 min (o histórico completo fica em dados/historico)
       const porQuarto = new Map(); for (const p of h) if (Date.parse(p[0]) >= corte) porQuarto.set(Math.floor(Date.parse(p[0]) / 9e5), p);
       saida.estacoes.push({ ...resto, serie: [...porQuarto.values()] });
