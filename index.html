@@ -21,7 +21,7 @@
 <style>
 :root{--bg:#0b1220;--panel:#111a2e;--panel2:#162238;--line:#24324d;--txt:#e6edf7;--mut:#8ea0bd;--ok:#22c55e;--warn:#eab308;--alert:#f97316;--crit:#ef4444;--acc:#38bdf8;--erro:#a78bfa}
 *{box-sizing:border-box}
-body{margin:0;font-family:Inter,Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+body{margin:0;overflow-x:clip;font-family:Inter,Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0d1730,#0b1220);position:sticky;top:0;z-index:1000;flex-wrap:wrap}
 header h1{font-size:18px;margin:0;font-weight:650}
 header small{color:var(--mut);display:block;font-size:12px;margin-top:2px}
@@ -70,7 +70,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{color:var(--mut);font-weight:600;font-size:12px}
 td input,.inp{width:70px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:4px 6px;font:inherit}
-.banner{grid-column:span 12;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5}
+.banner{grid-column:span 12;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .banner.warn{background:#3b2a07;border:1px solid #806014;color:#fde68a}
 .banner.info{background:#0c2a3d;border:1px solid #1b5a7d;color:#bae6fd}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
@@ -730,7 +730,7 @@ function renderHeader(){
     bannerOn.style.display='block';
     bannerOn.innerHTML=`● <b>Dados ao vivo:</b> ${nf} sensores de nível em toda a bacia do Itajaí (${(()=>{ const c={}; for(const e of LIVE.estacoes) c[fonteCurta(e)]=(c[fonteCurta(e)]||0)+1; return Object.entries(c).map(([f,n])=>`${f}: ${n}`).join(' · '); })()}) e ${nc} pluviômetros (CEMADEN e Defesa Civil de SC). `+
       `Vidal Ramos e Botuverá não têm cotas oficiais publicadas: as usadas aqui são derivadas das cotas oficiais de Brusque, pelo nível que, nas cheias medidas, levou Brusque a cada cota. `+
-      (LIVE.falhas?.length?`<br>⚠ Falha na última coleta: ${LIVE.falhas.join('; ')}`:'')+
+      (LIVE.falhas?.length?`<br>⚠ Falha na última coleta: ${LIVE.falhas.map(f=>escH(String(f).replace(/\s*(em\s+)?https?:\/\/\S+/g,''))).join('; ')}`:'')+
       `<br><span style="opacity:.8">A previsão é experimental e não substitui os boletins da Defesa Civil (199).</span>`; }
 }
 /* números que sobem até o valor (só quando mudam) */
@@ -1264,19 +1264,29 @@ function recompute(){ if(!rain) return;
   const ajusta=()=>document.documentElement.style.setProperty('--hdrH',(getComputedStyle(hdr).position==='sticky'?hdr.offsetHeight:0)+'px');
   ajusta(); addEventListener('resize',ajusta); if(window.ResizeObserver) new ResizeObserver(ajusta).observe(hdr);
   const suave=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let clicado=0, secClicada=null;
-  const marca=a=>{ links.forEach(l=>l.classList.toggle('on',l===a)); if(a) a.scrollIntoView({block:'nearest',inline:'center',behavior:suave?'smooth':'auto'}); };
+  let secClicada=null, ativo=null, indo=null, parado=null;
+  // destaca o botão e centraliza só dentro da faixa do menu (scrollIntoView aqui rolava a página inteira no celular)
+  const marca=a=>{ if(a===ativo) return; ativo=a; links.forEach(l=>l.classList.toggle('on',l===a));
+    if(a) menu.scrollTo({left:a.offsetLeft-(menu.clientWidth-a.offsetWidth)/2,behavior:suave?'smooth':'auto'}); };
+  const desloc=()=>(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH'))||0)+menu.offsetHeight+8;
+  // rola até a seção; quando a rolagem para, confere se chegou (gráficos e cards que terminam de carregar mudam a altura da página) e corrige
+  const ir=(alvo,suaveAgora)=>scrollTo({top:Math.max(0,alvo.getBoundingClientRect().top+scrollY-desloc()),behavior:suaveAgora?'smooth':'auto'});
+  const aoParar=()=>{ clearTimeout(parado); parado=setTimeout(()=>{ if(!indo) return;
+    const erro=Math.abs(indo.alvo.getBoundingClientRect().top-desloc());
+    if(erro>4&&indo.tent<3){ indo.tent++; ir(indo.alvo,false); aoParar(); } else { indo=null; atual(); } },250); };
   links.forEach(a=>a.addEventListener('click',ev=>{ ev.preventDefault(); const alvo=document.querySelector(a.getAttribute('href')); if(!alvo) return;
-    clicado=Date.now(); secClicada=alvo; marca(a); alvo.scrollIntoView({behavior:suave?'smooth':'auto',block:'start'}); history.replaceState(null,'',a.getAttribute('href')); }));
+    secClicada=alvo; marca(a); indo={alvo,tent:0}; ir(alvo,suave); aoParar(); history.replaceState(null,'',a.getAttribute('href')); }));
+  // se a pessoa encostar na tela durante a rolagem automática, ela assume o controle
+  for(const e of ['touchstart','wheel','keydown']) addEventListener(e,()=>{ if(indo){ indo=null; clearTimeout(parado); } },{passive:true});
   // destaca a seção que está na tela enquanto a pessoa rola
   const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
-  const atual=()=>{ if(Date.now()-clicado<900) return; const lim=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH'))||0)+80;
+  const atual=()=>{ if(indo) return; const lim=desloc()+40;
     let sel=null, mt=-Infinity; for(const sc of secs){ const tp=sc.getBoundingClientRect().top; if(tp<=lim&&tp>mt){ mt=tp; sel=sc; } }
     // seções lado a lado (ex.: Mapa e Previsão) têm o mesmo topo: mantém a que a pessoa tocou enquanto ela estiver no alto da tela
     if(secClicada){ const tp=secClicada.getBoundingClientRect().top; if(tp<=lim&&tp>=mt-2) sel=secClicada; else secClicada=null; }
     if(innerHeight+scrollY>=document.documentElement.scrollHeight-4) sel=secs.at(-1);
     marca(sel?links[secs.indexOf(sel)]:null); };
-  let t=null; addEventListener('scroll',()=>{ if(t) return; t=requestAnimationFrame(()=>{ t=null; atual(); }); },{passive:true});
+  let t=null; addEventListener('scroll',()=>{ if(indo){ aoParar(); return; } if(t) return; t=requestAnimationFrame(()=>{ t=null; atual(); }); },{passive:true});
 })();
 async function refreshAll(){
   lastUpd.textContent='carregando…';

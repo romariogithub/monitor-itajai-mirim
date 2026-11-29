@@ -324,8 +324,14 @@ async function previsaoMetNorway() {
   return { fonte: 'MET Norway (reserva)', modelos: ['MET Norway'], t0: new Date(ini * 3600e3).toISOString(), n, pontos };
 }
 async function coletarPrevisao(falhas) {
-  try { return { gerado: new Date().toISOString(), ...(await previsaoOpenMeteo()) }; }
-  catch (e) { falhas.push('previsão Open-Meteo: ' + e.message); }
+  // 429 = limite de consultas por IP; as máquinas do GitHub são compartilhadas, então às vezes ele aparece. Tenta de novo uma vez antes da reserva.
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    try { return { gerado: new Date().toISOString(), ...(await previsaoOpenMeteo()) }; }
+    catch (e) {
+      if (tentativa === 0 && /^429 /.test(e.message)) { await new Promise(r => setTimeout(r, 30000)); continue; }
+      falhas.push('previsão Open-Meteo: ' + e.message.replace(/ em https?:\/\/\S+/, '')); break;
+    }
+  }
   try { return { gerado: new Date().toISOString(), ...(await previsaoMetNorway()) }; }
   catch (e) { falhas.push('previsão MET Norway: ' + e.message); }
   return null;
