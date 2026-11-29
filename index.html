@@ -306,7 +306,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
   </div>
 
   <div class="card s12">
-    <h2>Acerto da previsão <span class="note muted">o coletor guarda a previsão a cada 3 h e depois compara com o que os sensores mediram</span></h2>
+    <h2><span class="row" style="gap:12px">Acerto da previsão <span class="seg" id="acSeg"><button data-m="vivo" onclick="acModo='vivo';renderAcerto()">Ao vivo</button><button data-m="teste" onclick="acModo='teste';renderAcerto()">Teste em 90 dias</button></span></span> <span class="note muted" id="acNota"></span></h2>
     <div id="acerto"></div>
   </div>
 
@@ -888,25 +888,35 @@ function renderTravel(){
   travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Trechos ainda sem 2 cheias medidas usam o acervo de cheias passadas (ANA, SEMASA e Defesa Civil de SC): o tempo total medido de Brusque ou de Vidal Ramos até o canal é repartido entre eles. Sem acervo, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
 /* ============================ ACERTO DA PREVISÃO ============================ */
+// "Ao vivo": previsões que o coletor guardou. "Teste em 90 dias": o modelo refeito com o que se sabia em cada momento
+// (reprocessar.mjs); começa por ele enquanto o ao vivo ainda não tem avaliação.
+let acModo=null;
 function renderAcerto(){
-  const A=LIVE?.acerto;
+  const V=LIVE?.acerto, R=LIVE?.reprocessamento;
+  const temVivo=!!V?.porEstacao&&Object.values(V.porEstacao).some(r=>Object.values(r).some(x=>x?.n));
+  if(acModo==null||(acModo==='teste'&&!R)) acModo=temVivo||!R?'vivo':'teste';
+  acSeg.style.display=R?'':'none'; acSeg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===acModo));
+  const teste=acModo==='teste', A=teste?R:V;
+  const dm=iso=>new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  acNota.textContent=teste?`previsões refeitas de ${dm(A.desde)} a ${dm(A.ate)} com o que se sabia em cada momento e comparadas com o medido`:'o coletor guarda a previsão a cada 3 h e depois compara com o que os sensores mediram';
   if(!A||!A.desde){ acerto.innerHTML='<p class="muted">O coletor ainda não guardou nenhuma previsão. A primeira avaliação aparece 6 h depois da primeira previsão guardada.</p>'; return; }
   const LEADS=[6,12,24,48];
-  const cell=r=>!r||!r.n?'<td class="muted">aguardando</td>':`<td><b class="${r.mae<=15?'st-ok':r.mae<=40?'st-warn':'st-alert'}">± ${r.mae} cm</b> <span class="muted small" title="viés: + previsão acima do medido, − abaixo">${r.vies>0?'+':''}${r.vies} · ${r.n} prev.</span></td>`;
+  const cell=r=>!r||!r.n?`<td class="muted">${teste?'sem histórico':'aguardando'}</td>`:`<td><b class="${r.mae<=15?'st-ok':r.mae<=40?'st-warn':'st-alert'}">± ${r.mae} cm</b> <span class="muted small" title="viés: + previsão acima do medido, − abaixo">${r.vies>0?'+':''}${r.vies} · ${r.n} prev.</span>${r.persistencia!=null?`<br><span class="small ${r.mae<=r.persistencia?'st-ok':'muted'}" title="Erro de quem só repetisse o nível do momento. Se o modelo erra menos que isso, ele acrescenta informação.">repetir o nível: ± ${r.persistencia} cm</span>`:''}</td>`;
   let t='<table><tr><th>Ponto</th>'+LEADS.map(l=>`<th>${l} h antes</th>`).join('')+'</tr>';
   for(const s of CH){ const r=A.porEstacao?.[s.id]; t+=`<tr><td><b>${s.nome}</b></td>${LEADS.map(l=>cell(r?.[l])).join('')}</tr>`; }
   t+='</table>';
   // cheias: agrupa as antecedências do mesmo pico
   const g={}; for(const e of A.eventos||[]) (g[e.est+e.pico]??={est:e.est,pico:e.pico,medido:e.medido,subida:e.subida,a:[]}).a.push(e);
-  const evs=Object.values(g).sort((x,y)=>x.pico<y.pico?1:-1).slice(0,6);
+  const evs=Object.values(g).sort((x,y)=>teste?y.subida-x.subida:(x.pico<y.pico?1:-1)).slice(0,6);   // no teste, as maiores cheias
   const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
   const ev=evs.length?evs.map(x=>`<div class="ac-ev"><div class="t"><b>${byId(x.est)?.nome||x.est}</b><span class="muted small">pico em ${fmtDH(x.pico)} · medido <b style="color:var(--txt)">${fmt(x.medido)} m</b> (subiu ${fmt(x.subida,1)} m)</span></div>
       ${x.a.sort((p,q)=>q.antecedencia-p.antecedencia).map(p=>`<div class="ln">Previsto ${p.antecedencia} h antes: <b style="color:var(--txt)">${fmt(p.previsto)} m</b> · erro <b class="${Math.abs(p.erroCm)<=20?'st-ok':Math.abs(p.erroCm)<=50?'st-warn':'st-alert'}">${sg(p.erroCm)} cm</b> · ${p.erroH===0?'na hora certa':Math.abs(p.erroH)+' h '+(p.erroH<0?'adiantado':'atrasado')}</div>`).join('')}</div>`).join('')
     :'<p class="muted small">Nenhuma cheia desde que o coletor começou a guardar previsões. Quando o rio subir 0,5 m ou mais, o pico previsto 6, 12 e 24 h antes vai aparecer aqui, comparado com o medido.</p>';
   acerto.innerHTML=`<div class="ac-grid"><div><div class="scroll">${t}</div>
-    <p class="muted small" style="margin:8px 0 0">Erro médio dos últimos 14 dias, em centímetros: quanto a previsão feita 6, 12, 24 ou 48 h antes errou o nível que o sensor mediu. O número menor é o viés: + a previsão ficou acima do medido, − ficou abaixo.
-    Previsões guardadas desde ${fmtDH(A.desde)} (${A.previsoes}).</p></div>
-    <div><h2 style="margin-bottom:8px">Cheias: pico previsto × medido</h2>${ev}</div></div>`;
+    <p class="muted small" style="margin:8px 0 0">${teste
+      ?`Erro médio, em centímetros, de ${A.previsoes} previsões refeitas de 3 em 3 h. "Repetir o nível" é o erro de quem só supusesse que o rio fica como está: quando o modelo erra menos que isso (em verde), ele acrescenta informação. ${A.notas||''}`
+      :`Erro médio dos últimos 14 dias, em centímetros: quanto a previsão feita 6, 12, 24 ou 48 h antes errou o nível que o sensor mediu. O número menor é o viés: + a previsão ficou acima do medido, − ficou abaixo. Previsões guardadas desde ${fmtDH(A.desde)} (${A.previsoes}).`}</p></div>
+    <div><h2 style="margin-bottom:8px">${teste?'As maiores cheias do período: pico previsto × medido':'Cheias: pico previsto × medido'}</h2>${ev}</div></div>`;
 }
 
 /* ============================ CHEIAS HISTÓRICAS ============================ */

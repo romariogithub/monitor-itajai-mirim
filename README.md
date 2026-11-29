@@ -35,6 +35,14 @@ Para não depender só das cheias que acontecerem daqui em diante, `node acervo-
 
 O coletor soma essas cheias às que ele mede. Nos trechos que ainda não têm cheias suficientes, o modelo usa o tempo total medido de Brusque ou de Vidal Ramos até o canal e reparte esse tempo entre os trechos. Rode o script de novo de tempos em tempos para incluir as cheias novas.
 
+`node reprocessar.mjs` testa o modelo nos últimos 90 dias. A cada 3 h do período, refaz a previsão só com o que se sabia naquele momento:
+
+- os níveis medidos até ali;
+- a chuva que o ECMWF, o GFS e o ICON tinham previsto antes (execuções anteriores, Open-Meteo);
+- a maré.
+
+Depois compara com o que foi medido e grava o resultado em `reprocessamento.json`. O portal mostra esse resultado no card "Acerto da previsão" → "Teste em 90 dias", junto com o erro de quem só repetisse o nível atual. As funções de busca de séries antigas ficam em `fontes-historicas.mjs`.
+
 O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em `dados/previsoes.json`. Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em `dados/acerto.json`, que não expira.
 
 ## Páginas e arquivos publicados

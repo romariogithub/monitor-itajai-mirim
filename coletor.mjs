@@ -518,6 +518,8 @@ async function ciclo() {
   // previsão do nível pelo mesmo modelo do site, e o acerto das previsões anteriores
   try { if (saida.previsao) saida.acerto = await avaliarAcerto(await guardarPrevisao(saida), historicos); }
   catch (e) { log('acerto da previsão falhou:', e.message); saida.acerto = ultimo?.acerto || null; }
+  // teste do modelo nos últimos 90 dias (reprocessar.mjs), mostrado no mesmo card do acerto
+  try { saida.reprocessamento = JSON.parse(await fs.readFile(path.join(DIR, 'reprocessamento.json'), 'utf8')); } catch {}
   await fs.writeFile(path.join(DADOS, 'atual.json'), JSON.stringify(saida));
   try { await gravarResumoEAbertos(saida, historicos); } catch (e) { log('dados abertos falharam:', e.message); }
   ultimo = saida;
