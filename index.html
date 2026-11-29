@@ -1270,14 +1270,22 @@ function recompute(){ if(!rain) return;
     if(a) menu.scrollTo({left:a.offsetLeft-(menu.clientWidth-a.offsetWidth)/2,behavior:suave?'smooth':'auto'}); };
   const desloc=()=>(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH'))||0)+menu.offsetHeight+8;
   // rola até a seção; quando a rolagem para, confere se chegou (gráficos e cards que terminam de carregar mudam a altura da página) e corrige
-  const ir=(alvo,suaveAgora)=>scrollTo({top:Math.max(0,alvo.getBoundingClientRect().top+scrollY-desloc()),behavior:suaveAgora?'smooth':'auto'});
-  const aoParar=()=>{ clearTimeout(parado); parado=setTimeout(()=>{ if(!indo) return;
+  // saltos longos vão direto: no celular a rolagem suave trava enquanto a página ainda está desenhando, e a correção brigava com ela
+  const ir=(alvo,suaveAgora)=>{ const y=Math.max(0,alvo.getBoundingClientRect().top+scrollY-desloc());
+    scrollTo({top:y,behavior:suaveAgora&&Math.abs(y-scrollY)<3000?'smooth':'auto'}); };
+  // só confere depois que a página fica parada de verdade (mesma posição em duas checagens seguidas)
+  const aoParar=()=>{ clearTimeout(parado); parado=setTimeout(function chk(){ if(!indo) return;
+    if(indo.y!==scrollY){ indo.y=scrollY; parado=setTimeout(chk,200); return; }
     const erro=Math.abs(indo.alvo.getBoundingClientRect().top-desloc());
-    if(erro>4&&indo.tent<3){ indo.tent++; ir(indo.alvo,false); aoParar(); } else { indo=null; atual(); } },250); };
+    if(erro>4&&indo.tent<3){ indo.tent++; indo.y=null; ir(indo.alvo,false); aoParar(); } else { vigiar(indo.alvo); indo=null; atual(); } },250); };
+  // por mais 5 s, se a pessoa não mexer e algo acima terminar de carregar e empurrar a seção, ajusta de novo
+  let vigia=null; const vigiar=alvo=>{ clearInterval(vigia?.t); const v={y:scrollY,fim:Date.now()+5000}; vigia=v;
+    v.t=setInterval(()=>{ if(vigia!==v||Date.now()>v.fim||scrollY!==v.y){ clearInterval(v.t); return; }
+      if(Math.abs(alvo.getBoundingClientRect().top-desloc())>4){ ir(alvo,false); v.y=scrollY; } },400); };
   links.forEach(a=>a.addEventListener('click',ev=>{ ev.preventDefault(); const alvo=document.querySelector(a.getAttribute('href')); if(!alvo) return;
-    secClicada=alvo; marca(a); indo={alvo,tent:0}; ir(alvo,suave); aoParar(); history.replaceState(null,'',a.getAttribute('href')); }));
+    secClicada=alvo; marca(a); indo={alvo,tent:0,y:null}; ir(alvo,suave); aoParar(); history.replaceState(null,'',a.getAttribute('href')); }));
   // se a pessoa encostar na tela durante a rolagem automática, ela assume o controle
-  for(const e of ['touchstart','wheel','keydown']) addEventListener(e,()=>{ if(indo){ indo=null; clearTimeout(parado); } },{passive:true});
+  for(const e of ['touchstart','wheel','keydown']) addEventListener(e,()=>{ vigia=null; if(indo){ indo=null; clearTimeout(parado); } },{passive:true});
   // destaca a seção que está na tela enquanto a pessoa rola
   const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
   const atual=()=>{ if(indo) return; const lim=desloc()+40;
