@@ -47,7 +47,7 @@ main{padding:18px 22px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr
 .kpi .kv .tag{margin-top:2px;white-space:nowrap}
 .kch svg{display:block;width:100%;height:auto;margin-top:10px}
 /* pontos principais: um card por ponto, de montante para jusante */
-.pontos{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.pontos{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
 @media(max-width:700px){.pontos{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:82%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.pontos>*{scroll-snap-align:start}}
 .st-card.pt{gap:5px}
 .pt .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
@@ -384,7 +384,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Fontes e boas práticas</h2>
     <ul class="muted" style="line-height:1.7;margin:0;padding-left:18px">
       <li>Níveis: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC (rede estadual, que também tem o radar meteorológico)</a> · <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios" target="_blank">Defesa Civil de Itajaí (telemetria DC01–DC11, Brusque/DCSC, Blumenau/AlertaBlu, Rio do Sul/DCSC)</a> · <a href="https://defesacivil.brusque.sc.gov.br/" target="_blank">Defesa Civil de Brusque</a></li>
-      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Radar de chuva: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a> · Nuvens: satélite GOES-East (<a href="https://earthdata.nasa.gov/gibs" target="_blank">NASA GIBS</a>) · Áreas suscetíveis a inundação e setores de risco: <a href="https://geoportal.sgb.gov.br/" target="_blank">Serviço Geológico do Brasil (SGB/CPRM)</a> · Traçado dos rios: © OpenStreetMap</li>
+      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Turbidez e cloreto da água bruta: <a href="https://semasaitajai.com.br/qualidade/agua-bruta" target="_blank">SEMASA</a> · Radar de chuva: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a> · Nuvens: satélite GOES-East (<a href="https://earthdata.nasa.gov/gibs" target="_blank">NASA GIBS</a>) · Áreas suscetíveis a inundação e setores de risco: <a href="https://geoportal.sgb.gov.br/" target="_blank">Serviço Geológico do Brasil (SGB/CPRM)</a> · Traçado dos rios: © OpenStreetMap</li>
       <li><b>Histórico</b>: o coletor guarda até 60 dias de cada sensor em <code>dados/historico/</code>. Com algumas cheias registradas dá para calibrar o modelo (CN, ganho, atraso) com dados reais.</li>
       <li><b>Autoridade</b>: a Defesa Civil é a fonte oficial de alertas. Este portal é complementar. Emergência: <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</li>
     </ul>
@@ -751,6 +751,27 @@ function tendencia(e){
   if(Math.abs(r)<1) return `<span class="trend muted" title="variação nas últimas 3 h${mare}">■ estável</span>`;
   return `<span class="trend ${r>5?'st-alert':r>0?'st-warn':'st-ok'}" title="variação média nas últimas 3 h${mare}">${r>0?'▲ +':'▼ −'}${fmt(Math.abs(r),0)} cm/h</span>`;
 }
+// turbidez e cloreto da água bruta na captação da SEMASA (publicados pela SEMASA, coletados pelo coletor)
+function cardSemasa(){
+  const S=LIVE?.semasa; if(!S?.turbidez?.length) return '';
+  const lim=S.limiteNTU||100, limC=S.limiteCloreto||250, ult=S.turbidez.at(-1), ntu=ult[1], t=Date.parse(ult[0]), age=(Date.now()-t)/60e3;
+  const st=ntu>lim*3?'alert':ntu>lim?'warn':'ok', col=ST_COLOR[st];
+  const lbl={ok:`Normal (até ${lim} NTU)`,warn:'Acima do normal',alert:'Muito acima do normal'}[st];
+  const ant=S.turbidez.filter(p=>Date.parse(p[0])<=t-3*3600e3).at(-1);
+  let tr=''; if(ant){ const d=ntu-ant[1]; tr=Math.abs(d)<5?'<span class="trend muted" title="variação nas últimas 3 h">■ estável</span>':`<span class="trend ${d>0?'st-warn':'st-ok'}" title="variação nas últimas 3 h">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d),0)} em 3 h</span>`; }
+  const med=S.turbidez.map(p=>[(Date.parse(p[0])-Date.now())/3600e3,p[1]]).filter(p=>p[0]>=-24);
+  const clM=(S.cloreto||[]).filter(p=>p[1]!=null).at(-1)?.[1], clJ=(S.cloreto||[]).filter(p=>p[2]!=null).at(-1)?.[2], cl=clM!=null||clJ!=null?[null,clM??null,clJ??null]:null;   // última leitura de cada lado
+  const clTxt=cl?(()=>{ const mx=Math.max(cl[1]??0,cl[2]??0); return `Cloreto (sal): <b class="${mx>limC?'st-alert':''}">${cl[1]!=null?fmt(cl[1],0):'—'}</b> mg/L montante · <b class="${mx>limC?'st-alert':''}">${cl[2]!=null?fmt(cl[2],0):'—'}</b> jusante <span class="muted">(limite ${limC})</span>`; })():'Cloreto: sem leitura recente';
+  return `<a class="st-card pt" style="--c:${col};text-decoration:none" href="${S.fonte||'https://semasaitajai.com.br/qualidade/agua-bruta'}" target="_blank" rel="noopener" aria-label="Abrir a página de água bruta da SEMASA">
+    <span class="hd"><span class="loc">Itajaí-Mirim · SEMASA</span><span class="nw" title="dado horário da SEMASA">água bruta</span></span>
+    <span class="tt">Turbidez na captação</span>
+    <span class="lv"><b>${fmt(ntu,0)}<span>NTU</span></b>${tr}</span>
+    <span class="stt"><i></i>${lbl}</span>
+    <span class="when ${age>180?'late':''}">${fmtDH(t)}${age>180?` · leitura atrasada (${idade(age)})`:''}</span>
+    ${miniGraf({W:190,H:74,x0:-24,x1:0,med,prev:[],refs:[{v:lim,col:'#eab308',lbl:'normal até'}],col,id:'gsem',minSpan:20,rot:['−24 h','','agora'],aria:'Turbidez da água bruta nas últimas 24 h'})}
+    <span class="fc">${clTxt}</span>
+    <span class="fc">Turbidez alta (barro) e sal acima de ${limC} mg/L reduzem a captação de água.</span></a>`;
+}
 function renderPontos(){
   if(!rain||!model) return;
   if(!LIVE){ pontos.innerHTML='<p class="muted">Dados ao vivo indisponíveis no momento.</p>'; return; }
@@ -778,7 +799,7 @@ function renderPontos(){
       ${miniGraf({W:190,H:74,x0:-24,x1:24,med,prev,refs:refsCotas(c),col,id:'gpt'+k,rot:['−24 h','agora','+24 h'],aria:'Nível de '+p.nome+': últimas 24 h e previsão das próximas 24 h'})}
       <span class="fc">${fc}</span>
       ${wxDias(k)}</button>`;
-  }).join('');
+  }).map((h,k)=>k===4?h+cardSemasa():h).join('');   // turbidez da SEMASA logo depois da captação
 }
 
 /* ---------- previsão do tempo por ponto (Open-Meteo) ---------- */
@@ -813,7 +834,7 @@ function wxDias(k){
   if(!D||i0<0) return `<span class="wx vazio">${TEMPO_ERR?'Previsão do tempo indisponível agora':'Carregando a previsão do tempo…'}</span>`;
   return '<span class="wx">'+D.time.slice(i0,i0+3).map((t,j)=>{ const i=i0+j, [ic,lb]=wmo(D.weather_code[i]), mm=D.precipitation_sum[i], pr=D.precipitation_probability_max[i];
     let dia=j===0?'Hoje':new Date(t+'T12:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.',''); dia=dia[0].toUpperCase()+dia.slice(1);
-    return `<span title="${dia}: ${lb}, ${fmt(mm,1)} mm de chuva${pr!=null?', chance de '+pr+'%':''} · Open-Meteo"><small>${dia}</small><span class="ic">${ic}</span><b>${Math.round(D.temperature_2m_max[i])}°</b><span class="mut">/${Math.round(D.temperature_2m_min[i])}°</span><span class="r">${fmt(mm,mm<10?1:0)} mm</span>${pr!=null?'<small>'+pr+'% chance</small>':''}</span>`; }).join('')+'</span>';
+    return `<span title="${dia}: ${lb}, ${fmt(mm,1)} mm de chuva${pr!=null?', chance de '+pr+'%':''} · Open-Meteo"><small>${dia}</small><span class="ic">${ic}</span><b>${Math.round(D.temperature_2m_max[i])}°</b><span class="mut">/${Math.round(D.temperature_2m_min[i])}°</span><span class="r">${fmt(mm,mm<10?1:0)} mm</span>${pr!=null?'<small>'+pr+'%</small>':''}</span>`; }).join('')+'</span>';
 }
 async function loadTempo(){
   if(!TEMPO||Date.now()-TEMPO.t>25*60e3){

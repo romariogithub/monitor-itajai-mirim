@@ -407,6 +407,25 @@ async function gravarResumoEAbertos(saida, historicos) {
   for (const f of ['propagacao.json', 'acerto.json']) { try { await fs.copyFile(path.join(DADOS, f), path.join(AB, f)); } catch {} }
 }
 
+// ---------- SEMASA: água bruta na captação do Itajaí-Mirim (turbidez, cloreto e nível) ----------
+// A página publica dois vetores em JavaScript com as leituras horárias dos últimos ~2 dias.
+// Não tem CORS, por isso o coletor busca e publica no atual.json.
+const SEMASA_URL = 'https://semasaitajai.com.br/qualidade/agua-bruta';
+async function coletarSemasa() {
+  const html = await get(SEMASA_URL);
+  const vetor = nome => {
+    const k = `const ${nome} = `, a = html.indexOf(k); if (a < 0) throw new Error(`vetor ${nome} não encontrado`);
+    return JSON.parse(html.slice(a + k.length, html.indexOf('];', a) + 1));
+  };
+  const corte = Date.now() - 48 * 3600e3, iso = t => new Date(t).toISOString(), num = v => v == null || isNaN(+v) ? null : +v;
+  const turb = vetor('turbidez').filter(x => x.dataHora >= corte && num(x.turbidezBruta) != null).map(x => [iso(x.dataHora), num(x.turbidezBruta)]);
+  const sal = vetor('salinidade').filter(x => x.dataHoraMedicao >= corte);
+  const cloreto = sal.filter(x => num(x.cloretoMontante) != null || num(x.cloretoJusante) != null).map(x => [iso(x.dataHoraMedicao), num(x.cloretoMontante), num(x.cloretoJusante)]);
+  const nivel = sal.filter(x => num(x.nivelDigitalMontante) != null).map(x => [iso(x.dataHoraMedicao), num(x.nivelDigitalMontante)]);
+  if (!turb.length && !cloreto.length) throw new Error('sem leituras nas últimas 48 h');
+  return { turbidez: turb, cloreto, nivel, limiteNTU: 100, limiteCloreto: 250, fonte: SEMASA_URL };
+}
+
 // ---------- Ciclo ----------
 let ultimo = null;
 // guarda, por fonte, a última vez que deu certo (para o painel "Saúde dos dados")
@@ -450,6 +469,8 @@ async function ciclo() {
   marcarFonte(saida, 'Previsão de chuva (Open-Meteo)', saida.falhas.length > nf ? saida.falhas.slice(nf).join('; ') : null);
   try { saida.mare = await get(OM_MARE, 'json'); marcarFonte(saida, 'Maré (Open-Meteo Marine)'); }
   catch (e) { saida.mare = ultimo?.mare || null; marcarFonte(saida, 'Maré (Open-Meteo Marine)', e.message); }
+  try { saida.semasa = await coletarSemasa(); marcarFonte(saida, 'SEMASA (água bruta)'); }
+  catch (e) { saida.semasa = ultimo?.semasa || null; saida.falhas.push('SEMASA: ' + e.message); marcarFonte(saida, 'SEMASA (água bruta)', e.message); }
   // previsão do nível pelo mesmo modelo do site, e o acerto das previsões anteriores
   try { if (saida.previsao) saida.acerto = await avaliarAcerto(await guardarPrevisao(saida), historicos); }
   catch (e) { log('acerto da previsão falhou:', e.message); saida.acerto = ultimo?.acerto || null; }

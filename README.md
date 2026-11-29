@@ -13,6 +13,8 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Chuva medida | CEMADEN e Defesa Civil de SC |
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
 | Maré modelada | Open-Meteo Marine |
+| Turbidez, cloreto e nível da água bruta na captação | SEMASA Itajaí (semasaitajai.com.br, página "Água bruta") |
+| Previsão do tempo por ponto | Open-Meteo |
 | Radar de chuva (últimas 2 h) | RainViewer |
 | Nuvens (satélite) | GOES-East, NASA GIBS |
 | Áreas suscetíveis a inundação e setores de risco | Serviço Geológico do Brasil (SGB/CPRM) |
