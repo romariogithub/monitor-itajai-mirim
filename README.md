@@ -2,6 +2,8 @@
 
 Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brusque → Limoeiro → canal retificado em Itajaí), com influência do Itajaí-Açu e da maré. Usa somente dados públicos, coletados automaticamente.
 
+**Site: https://mirim.app.br**
+
 **A fonte oficial de alertas é a Defesa Civil (199). A previsão deste portal é experimental.**
 
 ## Fontes
@@ -63,6 +65,14 @@ O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o
 - `dados/abertos/`: histórico de cada sensor em CSV e JSON (até 60 dias), além de `estacoes.json`, `propagacao.json` e `acerto.json`.
 
 Primeira configuração no GitHub: **Settings → Pages → Source: GitHub Actions**.
+
+Domínio próprio: **Custom domain** `mirim.app.br`, com **Enforce HTTPS** marcado. O DNS fica no Registro.br, em modo avançado, com estes registros:
+
+- quatro registros A, de `185.199.108.153` a `185.199.111.153`;
+- quatro registros AAAA, de `2606:50c0:8000::153` a `2606:50c0:8003::153`;
+- um CNAME `www` → `romariogithub.github.io`.
+
+O endereço antigo (`romariogithub.github.io/monitor-itajai-mirim`) redireciona sozinho para o novo. Como a publicação é feita pelo GitHub Actions, o repositório não precisa de arquivo `CNAME`.
 
 ## Rodar no próprio computador
 
