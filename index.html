@@ -196,7 +196,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .rd-bar button{padding:2px 9px;font-size:13px;line-height:1.3}
 .rd-bar input{width:120px;margin:0}
 .rd-bar b{font-variant-numeric:tabular-nums}
-.rd-scale{display:inline-block;width:64px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#9be7ff,#00a3e0,#0055c9,#ffe600,#ff9a00,#ff3c00,#d4006f)}
+.rd-scale{display:inline-block;width:64px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#27f5f5,#0099ff,#0000ff,#00ff00,#00cc00,#009900,#ffff00,#ffcc00,#ff9900,#ff0000,#ff00ff)}
 @media(max-width:700px){.maptg button{font-size:11.5px;padding:3px 8px}.rd-bar{gap:5px;padding:4px 7px}.rd-bar input{width:90px}.rd-bar small,.rd-scale{display:none}}
 .lg-img{width:14px;height:10px;vertical-align:middle;margin-right:5px;border-radius:2px}
 .leaflet-popup-content .muted{color:#8ea0bd}
@@ -280,7 +280,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
       <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
       <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
     </span></h2>
-    <div class="chips maptg" id="mapTg"><button data-l="radar" class="on" title="Radar de chuva das últimas 2 horas (RainViewer)">🌧️ Radar de chuva</button><button data-l="cloud" title="Imagem de satélite das nuvens (GOES-East, NASA), atualizada a cada 10 min">☁️ Nuvens (satélite)</button><button data-l="flood" title="Carta de suscetibilidade a inundação do Serviço Geológico do Brasil">🌊 Áreas sujeitas a inundação</button><button data-l="risk" title="Setores de risco mapeados pelo Serviço Geológico do Brasil">⚠️ Setores de risco</button></div>
+    <div class="chips maptg" id="mapTg"><button data-l="radar" title="Radar de chuva das últimas 2 horas (radares da Defesa Civil de SC em Joinville e Lontras)">🌧️ Radar de chuva</button><button data-l="cloud" title="Imagem de satélite das nuvens (GOES-East, NASA), atualizada a cada 10 min">☁️ Nuvens (satélite)</button><button data-l="flood" title="Carta de suscetibilidade a inundação do Serviço Geológico do Brasil">🌊 Áreas sujeitas a inundação</button><button data-l="risk" title="Setores de risco mapeados pelo Serviço Geológico do Brasil">⚠️ Setores de risco</button></div>
     <div id="map"></div>
     <div id="map3dWrap" style="display:none">
       <div id="map3d"></div>
@@ -392,7 +392,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
     <h2>Fontes e boas práticas</h2>
     <ul class="muted" style="line-height:1.7;margin:0;padding-left:18px">
       <li>Níveis: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC (rede estadual, que também tem o radar meteorológico)</a> · <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios" target="_blank">Defesa Civil de Itajaí (telemetria DC01–DC11, Brusque/DCSC, Blumenau/AlertaBlu, Rio do Sul/DCSC)</a> · <a href="https://defesacivil.brusque.sc.gov.br/" target="_blank">Defesa Civil de Brusque</a></li>
-      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Turbidez e cloreto da água bruta: <a href="https://semasaitajai.com.br/qualidade/agua-bruta" target="_blank">SEMASA</a> · Radar de chuva: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a> · Nuvens: satélite GOES-East (<a href="https://earthdata.nasa.gov/gibs" target="_blank">NASA GIBS</a>) · Áreas suscetíveis a inundação e setores de risco: <a href="https://geoportal.sgb.gov.br/" target="_blank">Serviço Geológico do Brasil (SGB/CPRM)</a> · Traçado dos rios: © OpenStreetMap</li>
+      <li>Chuva medida: <a href="https://mapainterativo.cemaden.gov.br/" target="_blank">CEMADEN</a> e Defesa Civil de SC · Previsão (ECMWF, GFS, ICON) e maré modelada: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Reserva da previsão: <a href="https://api.met.no/" target="_blank">MET Norway</a> · Turbidez e cloreto da água bruta: <a href="https://semasaitajai.com.br/qualidade/agua-bruta" target="_blank">SEMASA</a> · Radar de chuva: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC</a> (radares de Joinville e Lontras; reserva: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a>) · Nuvens: satélite GOES-East (<a href="https://earthdata.nasa.gov/gibs" target="_blank">NASA GIBS</a>) · Áreas suscetíveis a inundação e setores de risco: <a href="https://geoportal.sgb.gov.br/" target="_blank">Serviço Geológico do Brasil (SGB/CPRM)</a> · Traçado dos rios: © OpenStreetMap</li>
       <li><b>Histórico</b>: o coletor guarda até 60 dias de cada sensor em <code>dados/historico/</code>. Com algumas cheias registradas dá para calibrar o modelo (CN, ganho, atraso) com dados reais.</li>
       <li><b>Autoridade</b>: a Defesa Civil é a fonte oficial de alertas. Este portal é complementar. Emergência: <b>199</b> (Defesa Civil) ou <b>193</b> (Bombeiros).</li>
     </ul>
@@ -515,14 +515,13 @@ function paintMap(){
 }
 
 /* ============================ RADAR E ÁREAS INUNDÁVEIS ============================ */
-// Radar: RainViewer (gratuito, últimas 2 h em quadros de 10 min; a versão gratuita só vai até o zoom 7, por isso fica suave ao aproximar).
+// Radar: ver "radar" mais abaixo (Defesa Civil de SC; RainViewer de reserva).
 // Áreas inundáveis e setores de risco: Serviço Geológico do Brasil (SGB/CPRM), serviço WMS público.
 const SGB='https://geoportal.sgb.gov.br/server/';
 const LEG_INUND=[["Alta","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljSgdkTVNbQxd/gGf3TIVIACuMF9roF9uFPgaO5UIfPwwlIDk+XC8Fn4jL01IAAAAASUVORK5CYII="],["Média","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljUEZzU1NbQxd/gGf3TIVIACuMF9roF9uFPgaO5UIfPwwlIDk+WkUFEy5jmw4AAAAASUVORK5CYII="],["Baixa","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAN0lEQVQ4je3MMREAMAgDQHIXQfGvAkd0Zk628gKe3TMVIgGsMF5oo19sF/oYOJYLffwwlIDk+ABY9QSz4nqJXQAAAABJRU5ErkJggg=="]], LEG_RISCO=[["Muito alto","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5ysCwmYGKgIWahqEYKM3A4MtAJniK5EvauZBagIVqJkHBqIGUAxYqmIECRg0cUWH4lEoF7eD3MgCF2wWBfMl2zgAAAABJRU5ErkJggg=="],["Alto","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5OoNhMwMVAQs1DUMxUDqDwZeBTPAUyZe0cyG1AAvVTIKCUQMpByxUMAMFjBo4osLwKZUK2sHvZQBV2QexMJ2SbwAAAABJRU5ErkJggg=="],["Médio","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5+pRhMwMVAQs1DUMxUFqawZeBTPAUyZe0cyG1AAvVTIKCUQMpByxUMAMFjBo4osLwKZUK2sHvZQBwqghLGaCfkwAAAABJRU5ErkJggg=="]];
 let radarLayer, floodLayer, riskLayer, cloudLayer, rdCtl;
 // Nuvens: satélite GOES-East (NASA GIBS), cor natural de dia e infravermelho à noite; imagem mais recente disponível
 const NUVENS_URL=()=>'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png?v='+Math.floor(Date.now()/6e5);
-const RADAR={frames:[],host:'',layers:{},i:0,play:!matchMedia('(prefers-reduced-motion: reduce)').matches,hold:0,carregado:0};
 function initCamadas(){
   map.createPane('sgb').style.zIndex=330; map.createPane('radar').style.zIndex=360; map.getPane('radar').style.pointerEvents='none';
   const wms=(svc,op)=>L.tileLayer.wms(SGB+'services/gestaoterritorial/'+svc+'/MapServer/WMSServer',{layers:'0',format:'image/png',transparent:true,opacity:op,pane:'sgb',maxZoom:19,attribution:'Áreas inundáveis e setores de risco: <a href="https://www.sgb.gov.br/" target="_blank">SGB/CPRM</a>'});
@@ -530,7 +529,7 @@ function initCamadas(){
   map.createPane('nuvens').style.zIndex=320; map.getPane('nuvens').style.pointerEvents='none';
   cloudLayer=L.tileLayer(NUVENS_URL(),{pane:'nuvens',opacity:.7,maxNativeZoom:7,maxZoom:19,attribution:'Nuvens: GOES-East / <a href="https://earthdata.nasa.gov/gibs" target="_blank">NASA GIBS</a>'});
   setInterval(()=>{ if(map.hasLayer(cloudLayer)) cloudLayer.setUrl(NUVENS_URL()); },10*60e3);   // busca a imagem nova a cada 10 min
-  radarLayer=L.layerGroup().addTo(map);
+  radarLayer=L.layerGroup();   // desligado até a pessoa ligar
   rdCtl=L.control({position:'bottomleft'});
   rdCtl.onAdd=()=>{ const d=L.DomUtil.create('div','rd-bar'); d.innerHTML='<button id="rdPlay" title="Animar / pausar">'+(RADAR.play?'⏸':'▶')+'</button><input id="rdRange" type="range" min="0" max="0" step="1" value="0" aria-label="Quadro do radar"><span>Radar <b id="rdTime">carregando…</b></span><span class="rd-scale" title="intensidade da chuva"></span><small class="muted">fraca → forte</small>';
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
@@ -542,7 +541,7 @@ function initCamadas(){
   map.on('click',consultarAreas);
   document.getElementById('mapTg').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
     const l={radar:radarLayer,cloud:cloudLayer,flood:floodLayer,risk:riskLayer}[b.dataset.l]; map.hasLayer(l)?map.removeLayer(l):map.addLayer(l); syncCamadas(); });
-  carregarRadar(); setInterval(tickRadar,700);
+  syncCamadas(); setInterval(tickRadar,700);
 }
 function syncCamadas(){
   const on={radar:map.hasLayer(radarLayer),cloud:map.hasLayer(cloudLayer),flood:map.hasLayer(floodLayer),risk:map.hasLayer(riskLayer)};
@@ -554,24 +553,93 @@ function syncCamadas(){
   legendSgb.style.display=on.flood||on.risk||on.cloud?'':'none';
   legendSgb.innerHTML=(on.cloud?'<span>☁️ Nuvens: satélite GOES-East (NASA), imagem mais recente, com 30 a 60 min de atraso. De dia em cor natural; à noite, infravermelho. Nuvem não quer dizer chuva: a chuva aparece no radar.</span>':'')+(on.flood?leg(LEG_INUND,'Suscetibilidade'):'')+(on.risk?leg(LEG_RISCO,'Risco'):'')+(on.flood||on.risk?'<span>Fonte: Serviço Geológico do Brasil. Toque no mapa para ver os detalhes do local. Itajaí ainda não tem carta de suscetibilidade publicada.</span>':'');
 }
-async function carregarRadar(){
-  try{ const r=await fetch('https://api.rainviewer.com/public/weather-maps.json',{cache:'no-store'}); if(!r.ok) throw new Error(r.status); const j=await r.json();
-    RADAR.host=j.host; RADAR.frames=j.radar?.past||[]; RADAR.carregado=Date.now();
-    const vivos=new Set(RADAR.frames.map(f=>f.path)); for(const p in RADAR.layers) if(!vivos.has(p)){ radarLayer.removeLayer(RADAR.layers[p]); delete RADAR.layers[p]; }
-    const rg=document.getElementById('rdRange'); if(rg) rg.max=Math.max(0,RADAR.frames.length-1);
-    mostrarQuadro(RADAR.frames.length-1);
-  }catch(e){ const t=document.getElementById('rdTime'); if(t) t.textContent='indisponível agora'; console.warn('radar',e); }
+// ---------- radar ----------
+// Fonte principal: radares meteorológicos da Defesa Civil de SC (Joinville e Lontras, os que cobrem a bacia), uma imagem a cada 10 min,
+// com uns 20 min de atraso. As imagens vêm em GeoTIFF (RGBA, LZW, Web Mercator); o leitor abaixo decodifica direto no navegador.
+// Reserva: RainViewer, usado só quando a Defesa Civil não responde. Ele não enxerga bem a chuva fraca daqui.
+const RADAR={fonte:'',frames:[],host:'',layers:{},i:0,play:!matchMedia('(prefers-reduced-motion: reduce)').matches,hold:0,carregado:0,carregando:false};
+const RAD_SC='https://monitoramento.defesacivil.sc.gov.br', RAD_SC_IDS=['LON','JVE'];   // nesta ordem: Joinville fica por cima onde os dois se cruzam
+const RAD_ESCALA={sc:'#27f5f5,#0099ff,#0000ff,#00ff00,#00cc00,#009900,#ffff00,#ffcc00,#ff9900,#ff0000,#ff00ff',rv:'#9be7ff,#00a3e0,#0055c9,#ffe600,#ff9a00,#ff3c00,#d4006f'};
+function lzwTiff(src,outLen){const out=new Uint8Array(outLen),st=new Int32Array(4096),ln=new Int32Array(4096);let op=0,bp=0,w=9,n=258,pS=-1,pL=0;const nb=src.length*8;
+  while(bp+w<=nb){let c=0;for(let i=0;i<w;i++){const p=bp+i;c=(c<<1)|((src[p>>3]>>(7-(p&7)))&1);}bp+=w;
+    if(c===257)break; if(c===256){w=9;n=258;pS=-1;continue;}
+    const ini=op; if(c<256){if(op<outLen)out[op++]=c;} else if(c<n){const s=st[c],l=ln[c];for(let i=0;i<l&&op<outLen;i++)out[op++]=out[s+i];}
+    else if(pS>=0){for(let i=0;i<pL&&op<outLen;i++)out[op++]=out[pS+i];if(op<outLen)out[op++]=out[pS];} else break;
+    if(pS>=0&&n<4096){st[n]=pS;ln[n]=pL+1;n++;} pS=ini;pL=op-ini; const m=n+1; w=m>=2048?12:m>=1024?11:m>=512?10:9;}
+  return out;}
+function lerGeoTiff(buf){const dv=new DataView(buf),le=dv.getUint16(0)===0x4949,u16=o=>dv.getUint16(o,le),u32=o=>dv.getUint32(o,le);
+  const ifd=u32(4),cnt=u16(ifd),t={},TS={1:1,2:1,3:2,4:4,12:8};
+  for(let i=0;i<cnt;i++){const e=ifd+2+i*12,tag=u16(e),type=u16(e+2),c=u32(e+4),off=(TS[type]||1)*c<=4?e+8:u32(e+8),v=[];
+    for(let k=0;k<c&&k<64;k++)v.push(type===3?u16(off+k*2):type===4?u32(off+k*4):type===12?dv.getFloat64(off+k*8,le):dv.getUint8(off+k)); t[tag]=v;}
+  const W=t[256][0],H=t[257][0],TW=t[322][0],TH=t[323][0];
+  if(t[259][0]!==5||t[277][0]!==4||!t[33550]||!t[33922]) throw new Error('formato de radar inesperado');
+  const px=new ImageData(W,H),tx=Math.ceil(W/TW),pred=(t[317]||[1])[0];
+  t[324].forEach((o,k)=>{const raw=lzwTiff(new Uint8Array(buf,o,t[325][k]),TW*TH*4);
+    if(pred===2) for(let y=0;y<TH;y++) for(let x=4;x<TW*4;x++) raw[y*TW*4+x]+=raw[y*TW*4+x-4];
+    const x0=(k%tx)*TW,y0=Math.floor(k/tx)*TH;
+    for(let y=0;y<TH&&y0+y<H;y++) px.data.set(raw.subarray(y*TW*4,y*TW*4+Math.min(TW,W-x0)*4),((y0+y)*W+x0)*4);});
+  const [sx,sy]=t[33550],X0=t[33922][3],Y0=t[33922][4],R=6378137,lon=x=>x/R*180/Math.PI,lat=y=>(2*Math.atan(Math.exp(y/R))-Math.PI/2)*180/Math.PI;
+  return {px,bounds:[[lat(Y0-H*sy),lon(X0)],[lat(Y0),lon(X0+W*sx)]]};}
+async function imagemRadarSC(codigo){
+  const r=await fetch(`${RAD_SC}/api/radares/imagens/${encodeURIComponent(codigo)}`); if(!r.ok) throw new Error('radar '+r.status);
+  const {px,bounds}=lerGeoTiff(await r.arrayBuffer()), cv=document.createElement('canvas'); cv.width=px.width; cv.height=px.height; cv.getContext('2d').putImageData(px,0,0);
+  const blob=await new Promise(ok=>cv.toBlob(ok,'image/png')); return {url:URL.createObjectURL(blob),bounds};
 }
-function camadaQuadro(f){ return RADAR.layers[f.path]||(RADAR.layers[f.path]=L.tileLayer(`${RADAR.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,{pane:'radar',opacity:0,maxNativeZoom:7,maxZoom:19,attribution:'Radar: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a>'}).addTo(radarLayer)); }
+async function quadrosSC(){
+  const r=await fetch(RAD_SC+'/graphql',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+    // a API só aceita o texto exato das consultas do site da Defesa Civil, com os mesmos espaços e quebras de linha
+    body:JSON.stringify({query:'\n  query Radares {\n    radares: radares_getRadares {\n      ARA { codigo timestamp }\n      CHP { codigo timestamp }\n      JVE { codigo timestamp }\n      LON { codigo timestamp }\n    }\n  }\n'})});
+  if(!r.ok) throw new Error('DC-SC '+r.status); const rd=(await r.json())?.data?.radares; if(!rd) throw new Error('DC-SC sem radares');
+  const por={}; for(const k of RAD_SC_IDS) for(const f of rd[k]||[]) if(f.codigo){ const q=por[f.timestamp]??={time:Date.parse(f.timestamp)/1000,path:'sc:'+f.timestamp,imgs:[]}; q.imgs.push(f.codigo); }
+  const qs=Object.values(por).sort((a,b)=>a.time-b.time).slice(-12);
+  if(!qs.length||Date.now()/1000-qs.at(-1).time>3*3600) throw new Error('DC-SC sem imagens recentes');
+  return qs;
+}
+async function quadrosRV(){
+  const r=await fetch('https://api.rainviewer.com/public/weather-maps.json',{cache:'no-store'}); if(!r.ok) throw new Error('RainViewer '+r.status); const j=await r.json();
+  RADAR.host=j.host; return j.radar?.past||[];
+}
+async function carregarRadar(){
+  if(RADAR.carregando) return; RADAR.carregando=true;
+  try{
+    let fonte='sc', frames;
+    try{ frames=await quadrosSC(); }catch(e){ console.warn('radar DC-SC',e); fonte='rv'; frames=await quadrosRV(); }
+    if(fonte!==RADAR.fonte) for(const p in RADAR.layers){ RADAR.layers[p].remover(); delete RADAR.layers[p]; }
+    RADAR.fonte=fonte; RADAR.frames=frames; RADAR.carregado=Date.now();
+    const vivos=new Set(frames.map(f=>f.path)); for(const p in RADAR.layers) if(!vivos.has(p)){ RADAR.layers[p].remover(); delete RADAR.layers[p]; }
+    const sc=document.querySelector('.rd-scale'); if(sc) sc.style.background=`linear-gradient(90deg,${RAD_ESCALA[fonte]})`;
+    const rg=document.getElementById('rdRange'); if(rg) rg.max=Math.max(0,frames.length-1);
+    mostrarQuadro(frames.length-1);
+    if(fonte==='sc') for(let i=frames.length-2;i>=0;i--) await camadaQuadro(frames[i]).pronto;   // baixa os anteriores, um por vez, para a animação
+  }catch(e){ RADAR.carregado=Date.now()-8*60e3; const t=document.getElementById('rdTime'); if(t) t.textContent='indisponível agora'; console.warn('radar',e); }
+  finally{ RADAR.carregando=false; }
+}
+// cada quadro vira uma camada com setOpacity/remover, seja de blocos (RainViewer) ou de imagens (Defesa Civil)
+function camadaQuadro(f){
+  if(RADAR.layers[f.path]) return RADAR.layers[f.path];
+  if(RADAR.fonte==='rv'){
+    const l=L.tileLayer(`${RADAR.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png`,{pane:'radar',opacity:0,maxNativeZoom:7,maxZoom:19,attribution:'Radar: <a href="https://www.rainviewer.com/" target="_blank">RainViewer</a>'}).addTo(radarLayer);
+    return RADAR.layers[f.path]={setOpacity:o=>l.setOpacity(o),remover:()=>radarLayer.removeLayer(l),pronto:Promise.resolve()};
+  }
+  const g=L.layerGroup().addTo(radarLayer), urls=[]; let op=0;
+  const q=RADAR.layers[f.path]={setOpacity:o=>{op=o;g.eachLayer(l=>l.setOpacity(o));},remover:()=>{radarLayer.removeLayer(g);urls.forEach(u=>URL.revokeObjectURL(u));},pronto:null};
+  q.pronto=(async()=>{ for(const c of f.imgs){ try{ const im=await imagemRadarSC(c); urls.push(im.url);
+      L.imageOverlay(im.url,im.bounds,{pane:'radar',opacity:op,interactive:false,attribution:'Radar: <a href="https://monitoramento.defesacivil.sc.gov.br/" target="_blank">Defesa Civil de SC</a> (Joinville e Lontras)'}).addTo(g);
+    }catch(e){ console.warn('imagem de radar',c,e); } } })();
+  return q;
+}
 function mostrarQuadro(i){
   const f=RADAR.frames[i]; if(!f) return; RADAR.i=i;
-  camadaQuadro(f); const prox=RADAR.frames[(i+1)%RADAR.frames.length]; if(prox) camadaQuadro(prox);   // já baixa o próximo quadro
-  for(const p in RADAR.layers) RADAR.layers[p].setOpacity(p===f.path?.72:0);
+  camadaQuadro(f); const prox=RADAR.frames[(i+1)%RADAR.frames.length]; if(prox&&RADAR.fonte==='rv') camadaQuadro(prox);   // já baixa o próximo quadro
+  for(const p in RADAR.layers) RADAR.layers[p].setOpacity(p===f.path?.75:0);
   const rg=document.getElementById('rdRange'), tt=document.getElementById('rdTime'); if(rg) rg.value=i;
-  if(tt){ const t=new Date(f.time*1000), m=Math.round((Date.now()-t)/60e3); tt.textContent=`${hm(t)} · ${m<=12?'mais recente':'há '+m+' min'}`; }
+  if(tt){ const t=new Date(f.time*1000), m=Math.round((Date.now()-t)/60e3); tt.textContent=`${hm(t)} · há ${m} min`;
+    tt.parentElement.title=RADAR.fonte==='sc'?'Radares da Defesa Civil de SC (Joinville e Lontras). As imagens chegam com uns 20 min de atraso.':'Reserva: RainViewer (o radar da Defesa Civil de SC não respondeu). Pode não mostrar chuva fraca.'; }
 }
 function tickRadar(){
-  if(!map.hasLayer(radarLayer)||!RADAR.play||RADAR.frames.length<2||document.hidden) return;
+  if(!map.hasLayer(radarLayer)||document.hidden) return;
+  if(Date.now()-RADAR.carregado>10*60e3) carregarRadar();   // lista nova a cada 10 min enquanto o radar está ligado
+  if(!RADAR.play||RADAR.frames.length<2) return;
   if(RADAR.i===RADAR.frames.length-1&&RADAR.hold++<3) return;   // para um pouco no quadro mais recente
   RADAR.hold=0; mostrarQuadro((RADAR.i+1)%RADAR.frames.length);
 }

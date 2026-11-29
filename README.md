@@ -20,7 +20,7 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Cheias passadas (acervo) | ANA / EPAGRI (Salseiro), SEMASA (captação), Defesa Civil de SC |
 | Turbidez, cloreto e nível da água bruta na captação | SEMASA Itajaí (semasaitajai.com.br, página "Água bruta") |
 | Previsão do tempo por ponto | Open-Meteo |
-| Radar de chuva (últimas 2 h) | RainViewer |
+| Radar de chuva (últimas 2 h, desligado até a pessoa ligar) | Defesa Civil de SC: radares de Joinville e Lontras, imagens GeoTIFF lidas direto no navegador. Reserva: RainViewer, que não mostra bem a chuva fraca da região |
 | Nuvens (satélite) | GOES-East, NASA GIBS |
 | Áreas suscetíveis a inundação e setores de risco | Serviço Geológico do Brasil (SGB/CPRM) |
 | Traçado dos rios | © OpenStreetMap |
