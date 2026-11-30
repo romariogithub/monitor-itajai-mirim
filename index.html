@@ -165,6 +165,11 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .st-card svg{width:100%;height:46px;display:block;margin-top:2px}
 .st-card .ft{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--mut);border-top:1px solid var(--line);padding-top:7px;margin-top:2px}
 .st-card .trend{font-size:12px;margin-left:6px}
+.st-card .cp{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 4px;font-size:11px;text-align:center;line-height:1.3;background:rgba(56,189,248,.06);border-radius:8px;padding:5px 4px}
+.st-card .cp .cpt{grid-column:1/-1;text-align:left;color:var(--mut);font-size:10.5px;padding-left:2px}
+.st-card .cp small{display:block;color:var(--mut);font-size:10.5px}
+.st-card .cp b{color:#7dd3fc;font-weight:600;font-variant-numeric:tabular-nums}
+.st-card .cp.vazio{display:block;color:var(--mut);text-align:left}
 .tbl-more{margin-top:12px}.tbl-more summary{cursor:pointer;color:var(--mut);font-size:12.5px;padding:4px 0}
 /* ficha (painel lateral no computador, folha inferior no celular) */
 .ficha{position:fixed;inset:0;z-index:3000;pointer-events:none}
@@ -971,6 +976,42 @@ async function loadTempo(){
   }
   renderPontos();
 }
+/* ---------- chuva prevista em cada estação ao vivo (Open-Meteo) ----------
+   Uma consulta só para todas as estações, agrupadas em quadrados de 0,1° (~11 km, mais fino que a grade dos modelos).
+   Só é feita quando a lista de estações chega perto da tela, e fica guardada por 30 min. */
+const CHP_KEY='chuvaPrevEst';
+let CHPREV=null, CHPREV_ERR=false, chPrevBusy=false, chPrevQuer=false;
+try{ CHPREV=JSON.parse(localStorage.getItem(CHP_KEY)); }catch(e){}
+const celula=e=>e.lat==null||e.lon==null?null:(Math.round(e.lat*10)/10).toFixed(1)+','+(Math.round(e.lon*10)/10).toFixed(1);
+async function loadChuvaPrev(){
+  chPrevQuer=true; if(!LIVE||chPrevBusy) return;
+  const cel=[...new Set(LIVE.estacoes.map(celula).filter(Boolean))]; if(!cel.length) return;
+  if(CHPREV?.c&&Date.now()-CHPREV.t<30*60e3&&cel.every(c=>CHPREV.c[c])) return;
+  chPrevBusy=true;
+  try{
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${cel.map(c=>c.split(',')[0]).join(',')}&longitude=${cel.map(c=>c.split(',')[1]).join(',')}&hourly=precipitation&daily=precipitation_sum&timezone=America%2FSao_Paulo&timeformat=unixtime&forecast_days=3`);
+    if(!r.ok) throw new Error('Open-Meteo '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
+    if(j.length!==cel.length) throw new Error('Open-Meteo: resposta incompleta');
+    const c={}; cel.forEach((k,i)=>{ const x=j[i]; c[k]={ht:x.hourly.time,h:x.hourly.precipitation,dt:x.daily.time,d:x.daily.precipitation_sum}; });
+    CHPREV={t:Date.now(),c}; CHPREV_ERR=false;
+    try{ localStorage.setItem(CHP_KEY,JSON.stringify(CHPREV)); }catch(e){}
+  }catch(e){ console.warn('chuva prevista nas estações:',e); CHPREV_ERR=true; }
+  chPrevBusy=false; renderCards();
+}
+// "Chuva prevista" no cartão: próximas 6 h e 24 h, amanhã e depois de amanhã (mm)
+function chuvaPrevCard(e){
+  const P=CHPREV?.c?.[celula(e)];
+  if(!P||Date.now()-CHPREV.t>3*3600e3) return celula(e)&&chPrevQuer?`<span class="cp vazio">${CHPREV_ERR?'Chuva prevista indisponível agora':'Carregando a chuva prevista…'}</span>`:'';
+  const ag=Date.now()/1e3, soma=h=>{ let s=0,n=0; P.ht.forEach((t,i)=>{ if(t>ag&&t<=ag+h*3600&&P.h[i]!=null){ s+=P.h[i]; n++; } }); return n?s:null; };
+  const hoje=hojeSP(), dia=t=>new Date(t*1e3).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+  const i0=P.dt.findIndex(t=>dia(t)===hoje);
+  const cel=(lb,v,tt)=>`<span title="${tt}"><small>${lb}</small><b>${v==null?'—':fmt(v,v<10?1:0)}</b></span>`;
+  let h=cel('6 h',soma(6),'Chuva prevista nas próximas 6 horas')+cel('24 h',soma(24),'Chuva prevista nas próximas 24 horas');
+  for(let j=1;j<=2;j++){ const i=i0+j; if(i0<0||i>=P.dt.length){ h+=cel('—',null,''); continue; }
+    let lb=j===1?'Amanhã':new Date(P.dt[i]*1e3).toLocaleDateString('pt-BR',{weekday:'short',timeZone:'America/Sao_Paulo'}).replace('.',''); lb=lb[0].toUpperCase()+lb.slice(1);
+    h+=cel(lb,P.d[i],`Chuva prevista para ${j===1?'amanhã':lb} (dia inteiro)`); }
+  return `<span class="cp" title="Chuva prevista no local da estação (Open-Meteo, melhor modelo para o ponto)"><span class="cpt">Chuva prevista (mm)</span>${h}</span>`;
+}
 function renderETA(){
   const ic=byId('IC'),f=stats(ic);
   const line=(lbl,t,cls)=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span class="tag ${cls}">${lbl}</span><b>${t==null?'não atinge em 72 h':t===0?'já atingido':'em ~'+t+' h · '+hh(new Date(rain.times[rain.i0].getTime()+t*3600e3))}</b></div>`;
@@ -1141,7 +1182,8 @@ function renderCards(){
       <span class="stt"><i></i>${ST_LONG[st]}${e.cotasEstimadas&&st!=='na'?' <span class="muted" title="cotas derivadas das oficiais de Brusque pelas cheias medidas; não são oficiais">*</span>':''}</span>
       ${e.barragem?'<span class="muted small">Nível do reservatório da barragem</span>':e.referencia==='altitude'?'<span class="muted small" title="Este sensor informa o nível em metros acima do nível do mar. Vale a variação, não o número.">Nível em altitude (m acima do mar)</span>':''}
       <span class="nums"><span><small>Nível</small><b>${fmt(e.nivel)}<span>m</span></b>${tr?`<span class="trend ${tr[1]}" title="${tr[2]}">${tr[0]}</span>`:''}</span>
-        <span><small>Chuva 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
+        <span title="Chuva medida no pluviômetro mais próximo"><small>Choveu em 24 h</small><b>${g?fmt(g.h24,1):'—'}<span>mm</span></b></span></span>
+      ${chuvaPrevCard(e)}
       <span class="when ${age>60?'late':''}">${fmtDH(e.hora)}${age>60?` · leitura atrasada (${idade(age)})`:''}</span>
       ${(()=>{ const sd=saude(e); if(sd.nv==='crit') return `<span class="hl crit">🔧 Com problema: ${sd.avisos[0]}</span>`; const a=sd.avisos.filter(x=>!/atrasada|sem leitura/.test(x)); return a.length?`<span class="hl${/montado/.test(a[0])?' info':''}">${/montado/.test(a[0])?'ⓘ':'⚠'} ${a[0]}</span>`:''; })()}
       ${spark(e,col)}
@@ -1324,7 +1366,11 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.
 function avisoRede(){ const off=!navigator.onLine; bannerNet.style.display=off?'block':'none';
   if(off) bannerNet.innerHTML=`📴 <b>Sem internet.</b> Mostrando os últimos dados salvos neste aparelho${LIVE?.gerado?' (coleta de '+fmtDH(LIVE.gerado)+')':''}. Os números voltam a se atualizar quando a conexão voltar.`; }
 addEventListener('online',()=>{ avisoRede(); refreshAll(); }); addEventListener('offline',avisoRede);
-initMap(); refreshAll().then(()=>{ avisoRede(); loadTempo(); }); setInterval(refreshAll,5*60e3); setInterval(loadTempo,30*60e3);
+initMap(); refreshAll().then(()=>{ avisoRede(); loadTempo();
+  // chuva prevista das estações: só quando a lista chega perto da tela
+  if('IntersectionObserver' in window){ const io=new IntersectionObserver(es=>{ if(es.some(x=>x.isIntersecting)){ io.disconnect(); loadChuvaPrev(); } },{rootMargin:'800px 0px'}); io.observe(stCards); }
+  else loadChuvaPrev(); });
+setInterval(refreshAll,5*60e3); setInterval(loadTempo,30*60e3); setInterval(()=>{ if(chPrevQuer) loadChuvaPrev(); },30*60e3);
 window.addEventListener('resize',()=>map.invalidateSize());
 </script>
 </body>
