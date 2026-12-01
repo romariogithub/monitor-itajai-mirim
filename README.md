@@ -16,6 +16,7 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 | Chuva medida | CEMADEN e Defesa Civil de SC |
 | Chuva prevista | Open-Meteo: média dos modelos ECMWF, GFS e ICON, com faixa mín–máx. Reserva: MET Norway |
 | Maré medida e astronômica (marégrafo de Cabeçudas), boletim e alertas oficiais, chuva DC00–DC11 | Defesa Civil de Itajaí |
+| Avisos meteorológicos (tempestade, chuvas intensas, vendaval…), só os que pegam os municípios do portal | INMET (`apiprevmet3.inmet.gov.br/avisos/ativos`, lida pelo coletor porque a API não libera acesso direto do navegador) |
 | Maré modelada (reserva, e usada no modelo) | Open-Meteo Marine |
 | Cheias passadas (acervo) | ANA / EPAGRI (Salseiro), SEMASA (captação), Defesa Civil de SC |
 | Turbidez, cloreto e nível da água bruta na captação | SEMASA Itajaí (semasaitajai.com.br, página "Água bruta") |

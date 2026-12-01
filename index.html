@@ -221,6 +221,13 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .aviso-of .txt{margin:8px 0 0;color:var(--txt)}.aviso-of .mais{color:var(--acc);font-size:12px;margin-left:auto}
 .aviso-of .al{margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(249,115,22,.12);border:1px solid rgba(249,115,22,.5)}
 .aviso-of .al img{max-width:100%;max-height:340px;border-radius:8px;margin-top:8px;display:block}
+/* Defesa Civil e INMET lado a lado quando os dois aparecem (no celular, um embaixo do outro) */
+.aviso-of{align-self:start;min-width:0}.aviso-of.meia{grid-column:span 6}
+@media(max-width:1100px){.aviso-of.meia{grid-column:span 12}}
+.aviso-of .im{margin-top:10px;padding:9px 12px;border-radius:8px;border:1px solid var(--line);border-left:4px solid var(--ic,#eab308);background:rgba(255,255,255,.02)}
+.aviso-of .im h4{margin:0 0 4px;font-size:13.5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.aviso-of .im .sv{padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--ic,#eab308);color:#0b1220}
+.aviso-of .im p{margin:4px 0 0}.aviso-of .im ul{margin:4px 0 0;padding-left:18px}.aviso-of .im li{margin:2px 0}
 .banner.off{background:#2a1f05;border:1px solid #806014;color:#fde68a}
 /* cheias históricas */
 .hist{display:grid;gap:14px}
@@ -266,6 +273,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 <main>
   <div class="banner warn" id="bannerOff" style="display:none">⚠ <b>O coletor não está rodando</b>, então os níveis ao vivo não estão disponíveis. Abra um terminal nesta pasta e rode <code>node coletor.mjs</code>, depois acesse <b>http://localhost:8000</b>. Chuva prevista e maré continuam funcionando.</div>
   <div class="aviso-of" id="avisoOficial" style="display:none"></div>
+  <div class="aviso-of" id="avisoInmet" style="display:none"></div>
   <div class="banner erro" id="bannerAtraso" style="display:none"></div>
   <div class="banner off" id="bannerNet" style="display:none"></div>
 
@@ -833,6 +841,41 @@ function renderAviso(){
   el.innerHTML=`<details ${grave?'open':''}><summary>📢 <b>Defesa Civil de Itajaí</b><span class="flag">${escH(S?.flag||'Alerta')}</span><span class="muted small">boletim oficial${quando}</span><span class="mais">${grave?'':'ver boletim'}</span></summary>
     ${txt?`<p class="txt">${txt}</p>`:''}${alerta}<p class="muted small" style="margin:6px 0 0">Fonte: <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/" target="_blank" rel="noopener">monitoramento da Defesa Civil de Itajaí</a>. Em emergência, ligue 199 ou 193.</p></details>`;
 }
+// ---------- avisos meteorológicos do INMET para a região (o coletor filtra pelos municípios do portal) ----------
+const MUN_MIRIM=['Vidal Ramos','Presidente Nereu','Botuverá','Guabiruba','Brusque','Itajaí'];
+function periodoInmet(a,b){
+  const dSP=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}), hSP=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+  const hoje=hojeSP(), am=dSP(Date.now()+864e5);
+  const dia=t=>{ const d=dSP(t); return d===hoje?'hoje':d===am?'amanhã':new Date(t).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'}).replace('.',''); };
+  if(!a) return '';
+  if(!b) return `a partir de ${dia(a)}, ${hSP(a)}`;
+  return dSP(a)===dSP(b)?`${dia(a)}, das ${hSP(a)} às ${hSP(b)}`:`de ${dia(a)}, ${hSP(a)}, até ${dia(b)}, ${hSP(b)}`;
+}
+function renderInmet(){
+  const I=LIVE?.inmet, el=document.getElementById('avisoInmet'), dc=document.getElementById('avisoOficial');
+  if(!I){ el.style.display='none'; dc.classList.remove('meia'); return; }
+  const agora=Date.now(), L=(I.avisos||[]).filter(a=>!a.fim||Date.parse(a.fim)>agora);
+  const corOk=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#eab308';
+  const top=L[0], grave=L.some(a=>a.grau>=2);
+  el.style.display=''; el.style.setProperty('--c',top?corOk(top.cor):ST_COLOR.ok);
+  const meia=dc.style.display!=='none'; el.classList.toggle('meia',meia); dc.classList.toggle('meia',meia);
+  // resumo: cada tipo com os dias em que vale ("Tempestade hoje e amanhã")
+  const dSP=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}), hoje=hojeSP(), am=dSP(agora+864e5);
+  const tipos=new Map(); for(const a of L){ const d=!a.inicio||Date.parse(a.inicio)<=agora?'agora':dSP(a.inicio)===hoje?'hoje':dSP(a.inicio)===am?'amanhã':new Date(a.inicio).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Sao_Paulo'});
+    const s=tipos.get(a.tipo)||new Set(); s.add(d); tipos.set(a.tipo,s); }
+  const resumo=[...tipos].map(([t,s])=>{ const d=[...s]; return `${t} ${d.length>1?d.slice(0,-1).join(', ')+' e '+d.at(-1):d[0]}`; }).join(' · ');
+  const velho=I.consultado&&agora-Date.parse(I.consultado)>3*3600e3?` · consultado ${fmtDH(I.consultado)}`:'';
+  const mun=a=>{ if(a.todaRegiao) return 'Abrange toda a região do portal (Vale do Itajaí e litoral), incluindo o Itajaí-Mirim.';
+    const m=a.municipios.filter(x=>MUN_MIRIM.includes(x)), o=a.municipios.filter(x=>!MUN_MIRIM.includes(x));
+    return `Municípios: ${m.length?'<b>'+m.map(escH).join(', ')+'</b>'+(o.length?', ':''):'<span class="muted">nenhum do Itajaí-Mirim</span>; '}${o.map(escH).join(', ')}.`; };
+  const lista=L.map(a=>`<div class="im" style="--ic:${corOk(a.cor)}"><h4>${escH(a.tipo)}<span class="sv">${escH(a.severidade||'Aviso')}</span><span class="muted small" style="font-weight:400">${periodoInmet(a.inicio,a.fim)}${a.alterado?' · aviso atualizado':''}</span></h4>
+      ${a.riscos.length?`<p><b>Riscos:</b> ${a.riscos.map(escH).join(' ')}</p>`:''}
+      ${a.instrucoes.length?`<p><b>O que fazer:</b></p><ul>${a.instrucoes.map(x=>'<li>'+escH(x)+'</li>').join('')}</ul>`:''}
+      <p class="muted small">${mun(a)}</p></div>`).join('');
+  el.innerHTML=`<details ${grave?'open':''}><summary>⛈️ <b>INMET</b><span class="flag">${top?escH(top.severidade||'Aviso'):'Sem avisos'}</span><span class="muted small">${top?`${L.length} aviso${L.length>1?'s':''}: ${escH(resumo)}`:'avisos meteorológicos para a região'}${velho}</span><span class="mais">${grave?'':top?'ver avisos':'detalhes'}</span></summary>
+    ${lista||'<p class="txt">O INMET não tem aviso meteorológico ativo para os municípios do portal agora.</p>'}
+    <p class="muted small" style="margin:8px 0 0">Avisos oficiais do <a href="https://portal.inmet.gov.br/" target="_blank" rel="noopener">INMET</a> (Instituto Nacional de Meteorologia), em amarelo (perigo potencial), laranja (perigo) e vermelho (grande perigo). Eles tratam do tempo (chuva, vento, granizo) e não do nível dos rios. Em emergência, ligue 199 ou 193.</p></details>`;
+}
 
 // ---------- maré medida: marégrafo de Cabeçudas (Defesa Civil de Itajaí) ----------
 // Medido a cada 10 min, a maré astronômica prevista e a maré meteorológica (medido − previsto, causada por vento e
@@ -1298,7 +1341,7 @@ function recompute(){ if(!rain) return;
   // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora
   WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
   runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
-  renderAviso(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
+  renderAviso(); renderInmet(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
 // ---------- menu de seções ----------
 // No computador o cabeçalho fica preso no topo e o menu logo abaixo dele; no celular o cabeçalho rola e o menu fica no topo.
 (function(){

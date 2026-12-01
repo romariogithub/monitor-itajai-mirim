@@ -526,7 +526,8 @@ async function gravarResumoEAbertos(saida, historicos) {
   const estacoes = saida.estacoes.map(e => ({ id: e.id, nome: e.nome, rio: e.rio, municipio: e.municipio, lat: e.lat, lon: e.lon,
     nivel_m: e.nivel, hora: e.hora, tendencia: e.tendencia || null, situacao: situacao(e),
     cotas_m: e.cotas, cotas_estimadas: !!e.cotasEstimadas, fonte: e.fonte }));
-  await fs.writeFile(path.join(DADOS, 'resumo.json'), JSON.stringify({ gerado: saida.gerado, aviso: 'Dados públicos, coletados automaticamente. A fonte oficial de alertas é a Defesa Civil (199).', oficial: saida.aviso || null, estacoes }));
+  await fs.writeFile(path.join(DADOS, 'resumo.json'), JSON.stringify({ gerado: saida.gerado, aviso: 'Dados públicos, coletados automaticamente. A fonte oficial de alertas é a Defesa Civil (199).', oficial: saida.aviso || null,
+    inmet: saida.inmet ? { consultado: saida.inmet.consultado, avisos: saida.inmet.avisos.map(({ instrucoes, ...a }) => a) } : null, estacoes }));
   const AB = path.join(DADOS, 'abertos'), AH = path.join(AB, 'historico');
   await fs.mkdir(AH, { recursive: true });
   await fs.writeFile(path.join(DADOS, '.gitignore'), 'abertos/\n');
@@ -561,6 +562,37 @@ async function coletarAvisoItajai() {
     if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return (await r.json()).data ?? null; };
   const [situacao, alerta] = await Promise.all([api('/api/v1/situacao-atual'), api('/api/v1/alertas/ativo')]);
   return { situacao, alerta, consultado: new Date().toISOString() };
+}
+// ---------- INMET: avisos meteorológicos ativos (hoje e próximos dias) ----------
+// A API não tem CORS, por isso o coletor busca e publica só os avisos que pegam a região do portal.
+// Região = municípios das estações do portal (bacias do Itajaí-Mirim e do Itajaí-Açu) e o litoral vizinho. Códigos do IBGE.
+const INMET_AVISOS = 'https://apiprevmet3.inmet.gov.br/avisos/ativos';
+const REGIAO_IBGE = { 4200200: 'Agrolândia', 4200309: 'Agronômica', 4200705: 'Alfredo Wagner', 4201257: 'Apiúna', 4201703: 'Ascurra', 4201802: 'Atalanta',
+  4201901: 'Aurora', 4202008: 'Balneário Camboriú', 4202206: 'Benedito Novo', 4202404: 'Blumenau', 4202701: 'Botuverá', 4202909: 'Brusque', 4203204: 'Camboriú',
+  4205159: 'Doutor Pedrinho', 4205902: 'Gaspar', 4206306: 'Guabiruba', 4206900: 'Ibirama', 4207106: 'Ilhota', 4207502: 'Indaial', 4208203: 'Itajaí',
+  4208500: 'Ituporanga', 4209151: 'José Boiteux', 4209508: 'Laurentino', 4209904: 'Lontras', 4210001: 'Luiz Alves', 4210852: 'Mirim Doce', 4211306: 'Navegantes',
+  4212502: 'Penha', 4212700: 'Petrolândia', 4213203: 'Pomerode', 4213708: 'Pouso Redondo', 4214003: 'Presidente Getúlio', 4214102: 'Presidente Nereu',
+  4214508: 'Rio do Campo', 4214607: 'Rio do Oeste', 4214805: 'Rio do Sul', 4214706: 'Rio dos Cedros', 4215307: 'Salete', 4215679: 'Santa Terezinha',
+  4217808: 'Taió', 4218202: 'Timbó', 4218608: 'Trombudo Central', 4219200: 'Vidal Ramos' };
+const INMET_GRAU = { 'Perigo Potencial': 1, 'Perigo': 2, 'Grande Perigo': 3 };
+async function coletarInmet() {
+  const j = await get(INMET_AVISOS, 'json');
+  if (!Array.isArray(j?.hoje) || !Array.isArray(j?.futuro)) throw new Error('formato da API mudou');
+  const iso = s => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s || '') ? s.replace(' ', 'T') + ':00-03:00' : null;   // horário de Brasília
+  const txt = v => (Array.isArray(v) ? v : v ? [v] : []).map(x => String(x).trim()).filter(Boolean).slice(0, 12);
+  const avisos = [];
+  for (const a of [...j.hoje, ...j.futuro]) {
+    if (a.encerrado) continue;
+    const g = new Set(String(a.geocodes || '').split(',').map(x => x.trim()));
+    const mun = Object.entries(REGIAO_IBGE).filter(([c]) => g.has(c)).map(([, n]) => n);
+    if (!mun.length) continue;
+    avisos.push({ id: a.id_aviso ?? a.id, tipo: String(a.descricao || 'Aviso').slice(0, 80), severidade: String(a.severidade || '').slice(0, 40),
+      grau: INMET_GRAU[a.severidade] || 1, cor: /^#[0-9a-f]{6}$/i.test(a.aviso_cor || '') ? a.aviso_cor : null,
+      inicio: iso(a.inicio), fim: iso(a.fim), riscos: txt(a.riscos), instrucoes: txt(a.instrucoes),
+      municipios: mun, todaRegiao: mun.length === Object.keys(REGIAO_IBGE).length, alterado: !!a.alterado });
+  }
+  avisos.sort((a, b) => b.grau - a.grau || Date.parse(a.inicio) - Date.parse(b.inicio));
+  return { avisos, consultado: new Date().toISOString() };
 }
 async function coletarMaregrafo() {
   const g = (await paginaItj('maregrafo')).maregrafo; if (!g?.leituras?.length) throw new Error('marégrafo sem leituras');
@@ -645,6 +677,8 @@ async function ciclo() {
   catch (e) { saida.mare = ultimo?.mare || null; marcarFonte(saida, 'Maré (Open-Meteo Marine)', e.message); }
   try { saida.aviso = await coletarAvisoItajai(); marcarFonte(saida, 'Aviso oficial (Defesa Civil de Itajaí)'); }
   catch (e) { saida.aviso = ultimo?.aviso || null; marcarFonte(saida, 'Aviso oficial (Defesa Civil de Itajaí)', e.message); }
+  try { saida.inmet = await coletarInmet(); marcarFonte(saida, 'Avisos do INMET'); }
+  catch (e) { saida.inmet = ultimo?.inmet || null; marcarFonte(saida, 'Avisos do INMET', e.message); }
   try { saida.maregrafo = await coletarMaregrafo(); marcarFonte(saida, 'Marégrafo de Cabeçudas'); }
   catch (e) { saida.maregrafo = ultimo?.maregrafo || null; marcarFonte(saida, 'Marégrafo de Cabeçudas', e.message); }
   try { saida.semasa = await coletarSemasa(); marcarFonte(saida, 'SEMASA (água bruta)'); }
