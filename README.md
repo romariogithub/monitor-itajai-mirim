@@ -55,6 +55,8 @@ Depois compara com o que foi medido e grava o resultado em `reprocessamento.json
 - só Brusque mudou;
 - reduzir a chuva prevista diminuía o erro do dia a dia, mas piorava os picos de cheia, por isso ficou de fora.
 
+`node calibrar-solo.mjs` testa, da mesma forma, corrigir o CN pela umidade do solo (Open-Meteo, a mesma série do ERA5), que mostra quanto choveu nas semanas anteriores. No teste de dez/2026 a correção não melhorou a previsão, porque o período inteiro teve solo úmido e os CN já foram calibrados nele. Por isso ela está desligada (`SOLO_FORCA = 0` em `modelo.js`), e o site só mostra a umidade, como informação. Vale refazer o teste depois de um período seco.
+
 O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em `dados/previsoes.json`. Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em `dados/acerto.json`, que não expira.
 
 ## Páginas e arquivos publicados

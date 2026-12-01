@@ -287,13 +287,15 @@ const PONTOS_CHUVA = [
 ];
 const OM_MARE = 'https://marine-api.open-meteo.com/v1/marine?latitude=-26.91&longitude=-48.60&hourly=sea_level_height_msl&past_days=3&forecast_days=4&timezone=GMT';
 const MODELOS = [['ecmwf_ifs025', 'ECMWF'], ['gfs_seamless', 'GFS'], ['icon_seamless', 'ICON']];
+const CAMADAS_SOLO = ['soil_moisture_3_to_9cm', 'soil_moisture_9_to_27cm', 'soil_moisture_27_to_81cm'];   // umidade do solo (ver modelo.js)
 const r1 = x => x == null ? null : Math.round(x * 10) / 10;
 async function previsaoOpenMeteo() {
   if (process.env.TESTAR_RESERVA) throw new Error('teste da reserva');   // TESTAR_RESERVA=1 node coletor.mjs --uma-vez
   const lat = PONTOS_CHUVA.map(p => p[1]).join(','), lon = PONTOS_CHUVA.map(p => p[2]).join(',');
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&past_days=3&forecast_days=4&timezone=GMT`;
   let j = await get(`${base}&hourly=precipitation&models=${MODELOS.map(m => m[0]).join(',')}`, 'json'); if (!Array.isArray(j)) j = [j];
-  let pr = null; try { pr = await get(`${base}&hourly=precipitation_probability`, 'json'); if (!Array.isArray(pr)) pr = [pr]; } catch {}
+  // chance de chuva e umidade do solo (melhor modelo do Open-Meteo); a umidade usada é a do início da janela (72 h ou mais atrás)
+  let pr = null; try { pr = await get(`${base}&hourly=precipitation_probability,${CAMADAS_SOLO.join(',')}`, 'json'); if (!Array.isArray(pr)) pr = [pr]; } catch {}
   const times = j[0].hourly.time, pontos = {}; const usados = new Set();
   PONTOS_CHUVA.forEach(([id], i) => {
     const h = j[i].hourly, series = MODELOS.map(([k, nome]) => [nome, h['precipitation_' + k]]).filter(([, s]) => s && s.some(x => x != null));
@@ -303,7 +305,11 @@ async function previsaoOpenMeteo() {
       const vs = series.map(([, s]) => s[t]).filter(x => x != null);
       media.push(vs.length ? r1(vs.reduce((a, b) => a + b, 0) / vs.length) : null); min.push(vs.length ? r1(Math.min(...vs)) : null); max.push(vs.length ? r1(Math.max(...vs)) : null);
     }
-    pontos[id] = { media, min, max, prob: pr?.[i]?.hourly?.precipitation_probability || null };
+    const hs = pr?.[i]?.hourly, iS = hs?.time?.indexOf(times[0]) ?? -1;
+    const camadas = k => k >= 0 ? Object.fromEntries(CAMADAS_SOLO.map(c => [c, hs[c]?.[k] ?? null])) : null;
+    const iA = hs?.time ? hs.time.findLastIndex(t => Date.parse(t + 'Z') <= Date.now()) : -1;
+    // solo: no início da janela (usado pelo modelo); soloAgora: na última hora (mostrado no site)
+    pontos[id] = { media, min, max, prob: hs?.precipitation_probability || null, solo: camadas(iS), soloAgora: camadas(iA) };
   });
   if (!usados.size) throw new Error('Open-Meteo sem dados de modelos');
   return { fonte: 'Open-Meteo', modelos: [...usados], t0: times[0] + ':00Z', n: times.length, pontos };

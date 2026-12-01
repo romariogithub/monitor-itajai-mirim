@@ -26,6 +26,16 @@ const RAIN_PTS=[
   {id:'BQ',nome:'Brusque',lat:-27.10,lon:-48.92,cem:/BRUSQUE/},
   {id:'IT',nome:'Itajaí / baixo curso',lat:-26.95,lon:-48.75,cem:/ITAJA/},
 ];
+// Umidade do solo (Open-Meteo, mesma série do ERA5) no início da janela de chuva, 72 h antes de agora: mostra quanto
+// choveu nas semanas anteriores, que a janela de 72 h não vê. Por ponto: [seco, úmido] = percentis 10 e 90 de 2016 a 2025.
+// Solo seco reduz o CN até a condição seca do método SCS (AMC I); solo úmido aumenta até a condição úmida (AMC III).
+// Teste dos 90 dias (calibrar-solo.mjs, dez/2026): centrada em 0, a correção piorou tudo (o período foi úmido e os CN já foram
+// calibrados nele); centrada na umidade da calibração, ficou neutra (erro ±1 cm, picos uns melhores, outros piores).
+// Por isso está DESLIGADA (SOLO_FORCA = 0): o site só mostra a umidade. Refazer o teste depois de um período seco.
+let SOLO_CAMADA='soil_moisture_9_to_27cm';
+let SOLO_CLIM={CAB:[0.388,0.494],VR:[0.411,0.499],BT:[0.399,0.499],GB:[0.403,0.497],BQ:[0.403,0.497],IT:[0.389,0.493]};
+let SOLO_REF=0.87;    // umidade (índice 0–1) em que os CN foram calibrados (mediana de set–nov/2026): nela a correção é zero
+let SOLO_FORCA=0;     // força da correção (0 = desligada; 1 = até AMC I/III); o campo "solo" de cada ponto substitui
 const TIDE_PT={lat:-26.91,lon:-48.60};
 const FRESH_MS=3*3600e3;
 
@@ -66,7 +76,9 @@ function rainFromPrevisao(P){
   const t0=Date.parse(P.t0), times=[...Array(P.n)].map((_,k)=>new Date(t0+k*3600e3)), b={},lo={},hi={},pr={};
   for(const p of RAIN_PTS){ const q=P.pontos[p.id]; if(!q) throw new Error('previsão sem o ponto '+p.id);
     b[p.id]=q.media.map(v=>v||0); lo[p.id]=q.min.map(v=>v||0); hi[p.id]=q.max.map(v=>v||0); pr[p.id]=q.prob||[]; }
-  setRain(times,b,lo,hi,pr,{fonte:P.fonte,modelos:P.modelos,gerado:P.gerado});
+  // umidade no início da janela: o coletor guarda as três camadas ({camada: valor}); o teste dos 90 dias passa só o número
+  const solo=Object.fromEntries(RAIN_PTS.map(p=>{ const v=P.pontos[p.id].solo; return [p.id,typeof v==='number'?v:v?.[SOLO_CAMADA]??null]; }));
+  setRain(times,b,lo,hi,pr,{fonte:P.fonte,modelos:P.modelos,gerado:P.gerado,solo});
 }
 // resposta direta do Open-Meteo (um modelo só), usada quando o coletor está sem previsão
 function rainFromOpenMeteo(j){ if(!Array.isArray(j)) j=[j];
@@ -145,6 +157,12 @@ function acuBackwater(){ const n=rain.times.length, a=new Array(n).fill(0), d=AC
 /* ============================ MODELO ============================ */
 function basinRain(s){ const n=rain.times.length,out=new Array(n).fill(0);
   s.rain.forEach(pid=>rain.byPt[pid].forEach((v,i)=>out[i]+=v/s.rain.length)); return out; }
+// umidade do solo do ponto de chuva: 0 = seco (percentil 10), 1 = úmido (percentil 90); null sem dado
+function soloIdx(pid){ const v=rain.solo?.[pid], c=SOLO_CLIM[pid]; if(v==null||!c||c[1]<=c[0]) return null; return Math.max(0,Math.min(1,(v-c[0])/(c[1]-c[0]))); }
+function soloPonto(s){ const w=s.rain.map(soloIdx).filter(x=>x!=null); return w.length?avg(w):null; }
+// CN corrigido pela umidade: em SOLO_REF fica o CN calibrado; nas pontas vai até AMC I (seco) ou AMC III (úmido), vezes a força
+function cnEfetivo(s){ const w=soloPonto(s), forca=s.solo??SOLO_FORCA; if(w==null||!forca) return s.cn; const r=SOLO_REF, f=w>=r?(w-r)/(1-r||1):(w-r)/(r||1), cn=s.cn;
+  const alvo=f>0?23*cn/(10+0.13*cn):4.2*cn/(10-0.058*cn); return Math.max(30,Math.min(98,cn+forca*Math.abs(f)*(alvo-cn))); }
 function triUH(tp){ const tb=Math.max(2,Math.round(2.67*tp)),u=[]; for(let t=0;t<=tb;t++) u.push(t<=tp?t/tp:Math.max(0,(tb-t)/(tb-tp))); const s=sum(u); return u.map(x=>x/s); }
 function obsNow(s){
   if(s.sensor){ const e=sensor(s.sensor); return fresh(e)?{nivel:e.nivel,hora:e.hora,src:'sensor'}:null; }
@@ -171,7 +189,8 @@ function runModel(){
   for(const s of CH) s._lag=s.up?lagInfo(s).h:0;
   TA=tideAligned(); TIDEFIT=fitTide('DC03'); buildAcu(); const bw=acuBackwater();
   for(const s of CH){
-    const P=basinRain(s),S=25400/s.cn-254,Ia=0.2*S; let cum=0,prev=0; const inc=[];
+    s._cn=cnEfetivo(s); s._solo=soloPonto(s);
+    const P=basinRain(s),S=25400/s._cn-254,Ia=0.2*S; let cum=0,prev=0; const inc=[];
     for(let i=0;i<n;i++){ cum+=P[i]; const q=cum>Ia?((cum-Ia)**2)/(cum+0.8*S):0; inc.push(q-prev); prev=q; }
     const uh=triUH(s.tp), q=new Array(n).fill(0);
     for(let i=0;i<n;i++){ if(!inc[i])continue; for(let j=0;j<uh.length&&i+j<n;j++) q[i+j]+=inc[i]*uh[j]; }

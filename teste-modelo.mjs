@@ -45,17 +45,40 @@ export async function carregar() {
   log('maré: Open-Meteo Marine…');
   const mare = await comCache(`mare-${ymdUTC(INI)}-${ymdUTC(FIM)}`, false, async () =>
     JSON.parse(await baixar(`https://marine-api.open-meteo.com/v1/marine?latitude=-26.91&longitude=-48.60&hourly=sea_level_height_msl&start_date=${ymdUTC(INI - 4 * DIA)}&end_date=${ymdUTC(FIM + 5 * DIA)}&timezone=GMT`)));
+  log('umidade do solo: Open-Meteo (mesma série do ERA5)…');
+  const solo = await comCache(`solo-${ymdUTC(INI)}-${ymdUTC(FIM)}`, false, async () => {
+    let j = JSON.parse(await baixar(`https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${RAIN_PTS.map(p => p.lat).join(',')}&longitude=${RAIN_PTS.map(p => p.lon).join(',')}` +
+      `&hourly=${CAMADAS_SOLO.join(',')}&start_date=${ymdUTC(INI - 4 * DIA)}&end_date=${ymdUTC(FIM + 1 * DIA)}&timezone=GMT`));
+    if (!Array.isArray(j)) j = [j];
+    return j.map(x => x.hourly);
+  });
   const acervo = JSON.parse(await fs.readFile(path.join(DIR, 'acervo-cheias.json'), 'utf8')).trechos;
   const propagacao = Object.fromEntries(Object.entries(acervo).map(([k, t]) => [k, { ...t, eventos: t.eventos.slice(-10) }]));
   const iChuva = new Map(chuva[0].time.map((t, i) => [Date.parse(t + 'Z'), i]));
+  const iSolo = new Map(solo[0].time.map((t, i) => [Date.parse(t + 'Z'), i]));
   const obs = Object.fromEntries(Object.entries(SENSORES).map(([id, sid]) => [id, porHora(series[sid])]));
-  return { INI, FIM, series, chuva, iChuva, mare, propagacao, modeloSrc, RAIN_PTS, obs };
+  return { INI, FIM, series, chuva, iChuva, solo, iSolo, mare, propagacao, modeloSrc, RAIN_PTS, obs };
+}
+// camadas de umidade do solo testadas (nomes da API de previsão do Open-Meteo; equivalem a 0–7, 7–28 e 28–100 cm do ERA5)
+export const CAMADAS_SOLO = ['soil_moisture_3_to_9cm', 'soil_moisture_9_to_27cm', 'soil_moisture_27_to_81cm'];
+const ERA5_CAMADA = { soil_moisture_3_to_9cm: 'soil_moisture_0_to_7cm', soil_moisture_9_to_27cm: 'soil_moisture_7_to_28cm', soil_moisture_27_to_81cm: 'soil_moisture_28_to_100cm' };
+// percentis 10 e 90 da umidade de cada ponto de chuva, de 2016 a 2025 (ERA5), para cada camada
+export async function climaSolo(RAIN_PTS) {
+  const j0 = await comCache('solo-clima-2016-2025', true, async () => {
+    let j = JSON.parse(await baixar(`https://archive-api.open-meteo.com/v1/archive?latitude=${RAIN_PTS.map(p => p.lat).join(',')}&longitude=${RAIN_PTS.map(p => p.lon).join(',')}` +
+      `&daily=soil_moisture_0_to_7cm_mean,soil_moisture_7_to_28cm_mean,soil_moisture_28_to_100cm_mean&start_date=2016-01-01&end_date=2025-12-31&timezone=GMT`));
+    if (!Array.isArray(j)) j = [j];
+    return j.map(x => x.daily);
+  });
+  const pct = (a, q) => { const s = a.filter(x => x != null).sort((x, y) => x - y); return +s[Math.floor(q * (s.length - 1))].toFixed(3); };
+  return Object.fromEntries(CAMADAS_SOLO.map(c => [c, Object.fromEntries(RAIN_PTS.map((p, i) => [p.id, [pct(j0[i][ERA5_CAMADA[c] + '_mean'], 0.1), pct(j0[i][ERA5_CAMADA[c] + '_mean'], 0.9)]]))]));
 }
 
 // chuva que se conhecia em T (formato da previsão salva pelo coletor)
-export function previsaoEm(D, T, fator = 1) {
+export function previsaoEm(D, T, fator = 1, camadaSolo = null) {
   const t0 = T - 72 * H, n = 72 + 96 + 1, pontos = {};
   D.RAIN_PTS.forEach((p, i) => {
+    const iS = D.iSolo?.get(t0), solo = camadaSolo && iS != null ? D.solo[i][camadaSolo]?.[iS] ?? null : null;   // umidade no início da janela
     const h = D.chuva[i], media = [], min = [], max = [];
     for (let k = 0; k < n; k++) {
       const t = t0 + k * H, idx = D.iChuva.get(t), L = (t - T) / H;
@@ -64,7 +87,7 @@ export function previsaoEm(D, T, fator = 1) {
       const f = L > 0 ? fator : 1;
       media.push(vs.length ? f * vs.reduce((a, b) => a + b, 0) / vs.length : 0); min.push(vs.length ? f * Math.min(...vs) : 0); max.push(vs.length ? f * Math.max(...vs) : 0);
     }
-    pontos[p.id] = { media, min, max, prob: null };
+    pontos[p.id] = { media, min, max, prob: null, solo };
   });
   return { fonte: 'Open-Meteo (execuções anteriores)', modelos: MODELOS.map(m => NOME_MODELO[m]), t0: new Date(t0).toISOString(), n, pontos };
 }
@@ -88,9 +111,12 @@ export function rodar(D, opc = {}) {
   const ctx = vm.createContext({ console, structuredClone, Date: DataFixa });
   vm.runInContext(opc.modeloSrc || D.modeloSrc, ctx);
   if (opc.parametros) { ctx.__par = opc.parametros; vm.runInContext('for (const s of CH) Object.assign(s, __par[s.id] || {});', ctx); }
+  // umidade do solo: por padrão, a camada e os percentis que estão em modelo.js; opc.soloCamada/opc.soloClim testam outros
+  if (opc.soloCamada) { ctx.__sc = opc.soloCamada; ctx.__clim = opc.soloClim; ctx.__ref = opc.soloRef ?? 0.5; vm.runInContext('SOLO_CAMADA=__sc; SOLO_CLIM=__clim; SOLO_REF=__ref;', ctx); }
+  const camada = vm.runInContext('SOLO_CAMADA', ctx);
   const lista = [], passo = opc.passo || 3;
   for (let T = D.INI; T <= D.FIM; T += passo * H) {
-    agora = T; ctx.__live = liveEm(D, T); ctx.__P = previsaoEm(D, T, opc.fatorChuva ?? 1); ctx.__mare = D.mare;
+    agora = T; ctx.__live = liveEm(D, T); ctx.__P = previsaoEm(D, T, opc.fatorChuva ?? 1, camada); ctx.__mare = D.mare;
     try {
       vm.runInContext(`setLive(__live); rainFromPrevisao(__P); tideFromMarine(__mare); runModel();
         __out = { t: rain.times[rain.i0].toISOString(), chuva48: Object.fromEntries(CH.map(s => [s.id, basinRain(s).slice(rain.i0 + 1, rain.i0 + 49).reduce((a, b) => a + b, 0)])),

@@ -1068,7 +1068,15 @@ function renderETA(){
   influ.innerHTML=
     `<div style="padding:4px 0">🌊 <b>Maré</b>: β = ${fmt(tf.b)} m/m, atraso ${tf.lag} h ${TIDEFIT&&byId('IC').tideAuto&&TIDEFIT.r2>0.4?`<span class="muted">(calibrado com o DC03, R² = ${fmt(TIDEFIT.r2)})</span>`:'<span class="muted">(valor manual)</span>'}</div>`+
     `<div style="padding:4px 0">↩️ <b>Itajaí-Açu</b>: ${acu?`centro ${fmt(acu.e.nivel)} m`:'sem leitura'}${blu?` · Blumenau ${fmt(blu.e.nivel)} m (${({subindo:'subindo',descendo:'descendo',estavel:'estável'})[blu.e.tendencia]||'—'})`:''}. Represamento previsto no canal: <b>${bwMax>=0?'+':''}${fmt(byId('IC').acu*bwMax)} m</b> em 48 h.</div>`+
-    `<div style="padding:4px 0">🌧️ <b>Chuva</b>: ${Object.values(rain.obsN).reduce((a,b)=>a+b,0)} pluviômetros (CEMADEN e DC-SC) usados nas últimas 72 h.</div>`;
+    `<div style="padding:4px 0">🌧️ <b>Chuva</b>: ${Object.values(rain.obsN).reduce((a,b)=>a+b,0)} pluviômetros (CEMADEN e DC-SC) usados nas últimas 72 h.</div>`+soloTxt();
+}
+// umidade do solo agora na bacia (média dos pontos de chuva), comparada com 2016–2025: só informação, a previsão ainda não usa
+function soloTxt(){
+  const P=LIVE?.previsao?.pontos; if(!P) return '';
+  const w=RAIN_PTS.map(p=>{ const v=P[p.id]?.soloAgora?.[SOLO_CAMADA], c=SOLO_CLIM[p.id]; return v==null||!c?null:Math.max(0,Math.min(1,(v-c[0])/(c[1]-c[0]))); }).filter(x=>x!=null);
+  if(!w.length) return '';
+  const m=avg(w), [lb,ex]=m>=0.85?['encharcado','pouca chuva infiltra: quase tudo escorre para o rio, e a cheia sobe mais rápido']:m>=0.6?['úmido','a chuva forte escorre rápido para o rio']:m>=0.35?['normal','']:['seco','o solo ainda absorve parte da chuva'];
+  return `<div style="padding:4px 0" title="Umidade de 7 a 28 cm de profundidade (ECMWF, via Open-Meteo), comparada com 2016–2025 em cada ponto da bacia: 0 = como nos 10% de dias mais secos, 1 = como nos 10% mais úmidos.">🌱 <b>Solo</b>: <b>${lb}</b> (índice ${fmt(m,2)}, de 0 = seco a 1 = encharcado)${ex?'. '+ex[0].toUpperCase()+ex.slice(1):''}. <span class="muted">Ainda não entra no cálculo da previsão.</span></div>`;
 }
 function renderStations(){
   let h='<tr><th>Estação</th><th>Nível agora</th><th>Fonte</th><th>Status</th><th>Tendência 6 h</th><th>Pico previsto</th><th>Cotas (Atenção / Alerta / Emergência)</th></tr>';
