@@ -137,7 +137,7 @@ fetch('dados/resumo.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).th
     for(const a of IM){ const sec=document.createElement('section'); sec.className='nivel'; sec.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(a.cor||'')?a.cor:'var(--warn)');
       const h=document.createElement('h3'); h.textContent=`INMET: ${a.tipo} (${a.severidade})`; sec.appendChild(h);
       const p=document.createElement('p'); p.style.margin='0'; p.style.whiteSpace='pre-line';
-      p.textContent=`${a.inicio?hm(a.inicio):''}${a.fim?' até '+hm(a.fim):''}\n${(a.riscos||[]).join(' ')}\n${a.todaRegiao?'Toda a região do portal.':'Municípios: '+a.municipios.join(', ')+'.'}`; sec.appendChild(p);
+      p.textContent=`${a.inicio?hm(a.inicio):''}${a.fim?' até '+hm(a.fim):''}\n${(a.riscos||[]).join(' ')}\n${a.todaRegiao?'Bacias inteiras do Itajaí-Mirim e do Itajaí-Açu.':'Municípios: '+a.municipios.join(', ')+'.'}`; sec.appendChild(p);
       box.appendChild(sec); } }
   document.getElementById('hora').textContent='Coleta de '+new Date(j.gerado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · atualiza a cada 15 min.';
 }).catch(()=>{ document.getElementById('rios').innerHTML='<p class="muted">Não foi possível carregar os níveis agora. Veja o portal da Defesa Civil ou ligue 199.</p>'; });

@@ -564,14 +564,15 @@ async function coletarAvisoItajai() {
   return { situacao, alerta, consultado: new Date().toISOString() };
 }
 // ---------- INMET: avisos meteorológicos ativos (hoje e próximos dias) ----------
-// A API não tem CORS, por isso o coletor busca e publica só os avisos que pegam a região do portal.
-// Região = municípios das estações do portal (bacias do Itajaí-Mirim e do Itajaí-Açu) e o litoral vizinho. Códigos do IBGE.
+// A API não tem CORS, por isso o coletor busca e publica só os avisos que pegam as bacias monitoradas.
+// Municípios das bacias do Itajaí-Mirim e do Itajaí-Açu (com o Alto Vale, que forma o Itajaí-Açu) onde o portal tem estação,
+// e Navegantes, na foz. Fora: o litoral que não drena para o Itajaí (Penha, Camboriú, Balneário Camboriú). Códigos do IBGE.
 const INMET_AVISOS = 'https://apiprevmet3.inmet.gov.br/avisos/ativos';
 const REGIAO_IBGE = { 4200200: 'Agrolândia', 4200309: 'Agronômica', 4200705: 'Alfredo Wagner', 4201257: 'Apiúna', 4201703: 'Ascurra', 4201802: 'Atalanta',
-  4201901: 'Aurora', 4202008: 'Balneário Camboriú', 4202206: 'Benedito Novo', 4202404: 'Blumenau', 4202701: 'Botuverá', 4202909: 'Brusque', 4203204: 'Camboriú',
+  4201901: 'Aurora', 4202206: 'Benedito Novo', 4202404: 'Blumenau', 4202701: 'Botuverá', 4202909: 'Brusque',
   4205159: 'Doutor Pedrinho', 4205902: 'Gaspar', 4206306: 'Guabiruba', 4206900: 'Ibirama', 4207106: 'Ilhota', 4207502: 'Indaial', 4208203: 'Itajaí',
   4208500: 'Ituporanga', 4209151: 'José Boiteux', 4209508: 'Laurentino', 4209904: 'Lontras', 4210001: 'Luiz Alves', 4210852: 'Mirim Doce', 4211306: 'Navegantes',
-  4212502: 'Penha', 4212700: 'Petrolândia', 4213203: 'Pomerode', 4213708: 'Pouso Redondo', 4214003: 'Presidente Getúlio', 4214102: 'Presidente Nereu',
+  4212700: 'Petrolândia', 4213203: 'Pomerode', 4213708: 'Pouso Redondo', 4214003: 'Presidente Getúlio', 4214102: 'Presidente Nereu',
   4214508: 'Rio do Campo', 4214607: 'Rio do Oeste', 4214805: 'Rio do Sul', 4214706: 'Rio dos Cedros', 4215307: 'Salete', 4215679: 'Santa Terezinha',
   4217808: 'Taió', 4218202: 'Timbó', 4218608: 'Trombudo Central', 4219200: 'Vidal Ramos' };
 const INMET_GRAU = { 'Perigo Potencial': 1, 'Perigo': 2, 'Grande Perigo': 3 };
