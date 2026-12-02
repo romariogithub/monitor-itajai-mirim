@@ -1,14 +1,13 @@
 // Service worker do Monitor Hidrológico: deixa o portal abrir sem internet com os últimos dados salvos.
 //  - páginas, scripts e dados do próprio site: tenta a rede primeiro e guarda a cópia; sem rede, usa a cópia;
-//  - bibliotecas (Leaflet, Chart.js): guardadas na primeira visita;
+//  - bibliotecas (Leaflet e Chart.js, na pasta lib/ do próprio site): guardadas na primeira visita, sem consultar a rede de novo;
 //  - mapas de fundo: guardados conforme você navega (até 400 imagens);
 //  - radar, previsão e arquivos grandes (CSV): sempre da rede.
-const VERSAO = 'v1';
+const VERSAO = 'v2';   // mudar a versão apaga as cópias antigas; é assim que as bibliotecas são baixadas de novo
 const APP = 'app-' + VERSAO, LIBS = 'libs-' + VERSAO, MAPAS = 'mapas-' + VERSAO;
 const BASE = ['./', 'index.html', 'modelo.js', 'river.js', 'emergencia.html', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'dados/atual.json', 'dados/resumo.json'];
-const BIBLIOTECAS = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'];
+const BIBLIOTECAS = ['lib/leaflet.css', 'lib/leaflet.js', 'lib/chart.umd.min.js'];
 
 self.addEventListener('install', ev => ev.waitUntil((async () => {
   const a = await caches.open(APP), l = await caches.open(LIBS);
@@ -49,6 +48,7 @@ self.addEventListener('fetch', ev => {
   const u = new URL(req.url);
   if (u.origin === location.origin) {
     if (/\/dados\/abertos\//.test(u.pathname)) return;            // arquivos grandes: só rede
+    if (/\/lib\//.test(u.pathname)) return ev.respondWith(cachePrimeiro(req, LIBS));
     return ev.respondWith(redePrimeiro(req));
   }
   if (/unpkg\.com|cdn\.jsdelivr\.net/.test(u.host)) return ev.respondWith(cachePrimeiro(req, LIBS));

@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Itajaí-Mirim">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="lib/leaflet.css">
+<script src="lib/leaflet.js"></script>
+<script src="lib/chart.umd.min.js"></script>
 <script src="river.js"></script>
 <script src="modelo.js"></script>
 <style>
@@ -440,10 +440,10 @@ async function loadRain(){
   const r=await fetch(OM_RAIN_URL()); if(!r.ok) throw new Error('Open-Meteo '+r.status);
   rainFromOpenMeteo(await r.json());
 }
-// maré: consulta direta ao Open-Meteo Marine; se falhar, usa a cópia que o coletor salvou
+// maré: usa a cópia que o coletor salvou (chega junto com os dados, sem esperar outro site); consulta direta ao Open-Meteo Marine só se não houver
 async function loadTide(){
-  try{ const r=await fetch(OM_TIDE_URL()); if(!r.ok) throw new Error('Marine '+r.status); tideFromMarine(await r.json()); }
-  catch(e){ if(LIVE?.mare) tideFromMarine(LIVE.mare); else throw e; }
+  if(LIVE?.mare){ try{ tideFromMarine(LIVE.mare); return; }catch(e){ console.warn('maré salva inválida, consultando direto',e); } }
+  const r=await fetch(OM_TIDE_URL()); if(!r.ok) throw new Error('Marine '+r.status); tideFromMarine(await r.json());
 }
 
 /* ============================ MAPA ============================ */
@@ -1288,7 +1288,7 @@ function renderFicha(){
   }
 }
 function verNoMapa(id){
-  const e=sensor(id); closeFicha(); if(!e||e.lat==null) return;
+  const e=sensor(id); closeFicha(); if(!e||e.lat==null) return; garantirMapa();
   if(b3d.classList.contains('on')) setView3d(false);
   document.getElementById('map').scrollIntoView({behavior:RM?'auto':'smooth',block:'center'});
   map.flyTo([e.lat,e.lon],13,{duration:RM?0:1.2});
@@ -1353,8 +1353,27 @@ function recompute(){ if(!rain) return;
   // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora.
   // No teste dos últimos 90 dias (com pluviômetros), o pico real das cheias ficou abaixo deste cenário em 37 de 38 previsões feitas 12 e 24 h antes.
   WET=null; WETM=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; WETM=Object.fromEntries(CH.map(s=>[s.id,model[s.id].slice()])); rain.byPt=keep; }
-  runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
-  renderAviso(); renderInmet(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
+  runModel(); renderHeader(); renderKPIs(); renderAviso(); renderInmet(); renderPontos(); renderETA(); renderTravel(); renderStations(); renderFicha();
+  // no celular, desenhar tudo de uma vez travava a tela por mais de 1 s: o resto vem logo depois, e o pesado só quando a pessoa chega perto
+  depois(()=>{ renderRainTables(); renderHist(); renderSaude(); loadAbertos(); paintMap(); },'resto');
+  quandoPerto(stCards,()=>{ renderCards(); renderLive(); });
+  quandoPerto(document.getElementById('sec-graficos'),renderCharts); }
+// roda depois que o navegador mostrou a tela, uma parte por vez, para a tela não travar.
+// Com a aba em segundo plano nada roda; cada parte guarda só o pedido mais novo, para as atualizações de 5 em 5 min não se acumularem.
+const FILA=new Map(); let filaAgendada=false;
+function depois(fn,chave=fn){ FILA.set(chave,fn); if(filaAgendada) return; filaAgendada=true;
+  requestAnimationFrame(()=>{ const passo=()=>{ const prox=FILA.entries().next().value; if(!prox){ filaAgendada=false; return; }
+    FILA.delete(prox[0]); try{ prox[1](); }catch(e){ console.error(e); } setTimeout(passo,0); }; setTimeout(passo,0); }); }
+// desenha uma parte só quando ela chega a ~1 tela de distância; depois disso, a cada atualização, desenha logo
+const PERTO=new Map(); let pertoIO=null;
+function quandoPerto(el,fn){
+  if(!el||el.dataset.perto||!('IntersectionObserver' in window)) return depois(fn,el||fn);
+  PERTO.set(el,fn);
+  pertoIO??=new IntersectionObserver(es=>es.forEach(e=>{ if(!e.isIntersecting) return; pertoIO.unobserve(e.target); e.target.dataset.perto=1; const f=PERTO.get(e.target); PERTO.delete(e.target); f&&depois(f,e.target); }),{rootMargin:'900px 0px'});
+  pertoIO.observe(el);
+}
+// o mapa (e as ~20 imagens de fundo) só é montado quando a pessoa chega perto dele
+function garantirMapa(){ if(map) return; initMap(); paintMap(); }
 // ---------- menu de seções ----------
 // No computador o cabeçalho fica preso no topo e o menu logo abaixo dele; no celular o cabeçalho rola e o menu fica no topo.
 (function(){
@@ -1422,12 +1441,12 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)) navigator.
 function avisoRede(){ const off=!navigator.onLine; bannerNet.style.display=off?'block':'none';
   if(off) bannerNet.innerHTML=`📴 <b>Sem internet.</b> Mostrando os últimos dados salvos neste aparelho${LIVE?.gerado?' (coleta de '+fmtDH(LIVE.gerado)+')':''}. Os números voltam a se atualizar quando a conexão voltar.`; }
 addEventListener('online',()=>{ avisoRede(); refreshAll(); }); addEventListener('offline',avisoRede);
-initMap(); refreshAll().then(()=>{ avisoRede(); loadTempo();
+refreshAll().then(()=>{ avisoRede(); loadTempo(); quandoPerto(document.getElementById('map'),garantirMapa);
   // chuva prevista das estações: só quando a lista chega perto da tela
   if('IntersectionObserver' in window){ const io=new IntersectionObserver(es=>{ if(es.some(x=>x.isIntersecting)){ io.disconnect(); loadChuvaPrev(); } },{rootMargin:'800px 0px'}); io.observe(stCards); }
   else loadChuvaPrev(); });
 setInterval(refreshAll,5*60e3); setInterval(loadTempo,30*60e3); setInterval(()=>{ if(chPrevQuer) loadChuvaPrev(); },30*60e3);
-window.addEventListener('resize',()=>map.invalidateSize());
+window.addEventListener('resize',()=>map?.invalidateSize());
 </script>
 </body>
 </html>
