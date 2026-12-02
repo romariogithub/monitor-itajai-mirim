@@ -92,4 +92,9 @@ jobs:
         run: |
           espera=$(( 900 - ($(date +%s) - INICIO) ))
           if [ "$espera" -gt 0 ]; then sleep "$espera"; fi
-          gh workflow run coletar.yml --ref main
+          # se o GitHub recusar o pedido, tenta de novo; uma falha aqui parava a coleta até alguém rodar à mão
+          for t in 1 2 3 4 5 6; do
+            gh workflow run coletar.yml --ref main && exit 0
+            echo "tentativa $t falhou; tentando de novo em 20 s"; sleep 20
+          done
+          exit 1
