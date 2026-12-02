@@ -82,13 +82,31 @@ export async function sdcSerie(cod, ini = Date.now() - 89 * 86400e3, fim = Date.
   const out = [];
   for (let t = Math.floor(ini / 86400e3) * 86400e3; t < fim; t += 30 * 86400e3) {
     const f = Math.min(fim, t + 30 * 86400e3);
-    out.push(...await comCache(`sdc-${cod}-${ymd(t)}-${ymd(f)}`, f < Date.now() - 2 * 86400e3, async () => {
-      await espera(6000);   // a API aceita 15 consultas por minuto
+    out.push(...await comCache(`sdc-${cod}-${ymd(t)}-${ymd(f)}`, f < Date.now() - 2 * 86400e3, async () => { let tentou = false; const consulta = async () => {
+      await espera(6000);   // limite da API: 15 consultas por minuto; se passar, espera 1 min e tenta de novo
       const r = await fetch(SDC_GQL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
         body: JSON.stringify({ query: Q.historic.query || Q.historic, variables: { stationCode: cod, startDate: isoParaSdc(Math.max(t, Date.now() - 89 * 86400e3)), endDate: isoParaSdc(f) } }), signal: AbortSignal.timeout(90000) });
-      const j = await r.json(); if (j.errors) throw new Error(j.errors[0]?.message);
+      const j = await r.json(); if (j.errors) { if (/Limite de/.test(j.errors[0]?.message) && !tentou) { tentou = true; await espera(62000); return consulta(); } throw new Error(j.errors[0]?.message); }
       return (j.data?.historic?.items || []).filter(p => p.rio_nivel_arbitrario != null).map(p => [sdcParaISO(p.ts), p.rio_nivel_arbitrario]);
-    }));
+    }; return consulta(); }));
+  }
+  return [...new Map(out)].sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+
+// chuva medida no pluviômetro da estação (mm a cada 5 min), mesmo histórico e mesmo limite de 90 dias
+export async function sdcChuva(cod, ini = Date.now() - 89 * 86400e3, fim = Date.now()) {
+  const Q = JSON.parse(await fs.readFile(path.join(DIR, 'consultas-sdcsc.json'), 'utf8'));
+  ini = Math.max(ini, Date.now() - 89 * 86400e3);
+  const out = [];
+  for (let t = Math.floor(ini / 86400e3) * 86400e3; t < fim; t += 30 * 86400e3) {
+    const f = Math.min(fim, t + 30 * 86400e3);
+    out.push(...await comCache(`sdcchuva-${cod}-${ymd(t)}-${ymd(f)}`, f < Date.now() - 2 * 86400e3, async () => { let tentou = false; const consulta = async () => {
+      await espera(6000);
+      const r = await fetch(SDC_GQL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+        body: JSON.stringify({ query: Q.historic.query || Q.historic, variables: { stationCode: cod, startDate: isoParaSdc(Math.max(t, Date.now() - 89 * 86400e3)), endDate: isoParaSdc(f) } }), signal: AbortSignal.timeout(90000) });
+      const j = await r.json(); if (j.errors) { if (/Limite de/.test(j.errors[0]?.message) && !tentou) { tentou = true; await espera(62000); return consulta(); } throw new Error(j.errors[0]?.message); }
+      return (j.data?.historic?.items || []).filter(p => p.chuva_mm != null && p.chuva_mm >= 0 && p.chuva_mm < 100).map(p => [sdcParaISO(p.ts), p.chuva_mm]);
+    }; return consulta(); }));
   }
   return [...new Map(out)].sort((a, b) => a[0] < b[0] ? -1 : 1);
 }

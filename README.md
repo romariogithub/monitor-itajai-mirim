@@ -45,8 +45,11 @@ O coletor soma essas cheias às que ele mede. Nos trechos que ainda não têm ch
 `node reprocessar.mjs` testa o modelo nos últimos 90 dias. A cada 3 h do período, refaz a previsão só com o que se sabia naquele momento:
 
 - os níveis medidos até ali;
+- a chuva medida até ali nos pluviômetros da Defesa Civil de SC (como no site ao vivo);
 - a chuva que o ECMWF, o GFS e o ICON tinham previsto antes (execuções anteriores, Open-Meteo);
 - a maré.
+
+Nesse teste, os modelos de tempo subestimaram muito a chuva forte (na cheia de 5/11 previram 26 mm em 48 h, e os pluviômetros mediram de 62 a 92 mm). Por isso o pico das cheias tende a ficar acima da previsão. Os cartões principais mostram também "Com mais chuva: até X m", a previsão com o modelo mais chuvoso em cada hora: nas cheias dos 90 dias, o pico real ficou abaixo desse valor em 37 de 38 previsões feitas 12 e 24 h antes.
 
 Depois compara com o que foi medido e grava o resultado em `reprocessamento.json`. O portal mostra, junto da previsão de cada ponto, a "precisão típica em 24 h": usa este teste até o acerto ao vivo ter 100 previsões avaliadas e, a partir daí, o próprio acerto ao vivo. As funções de busca de séries antigas ficam em `fontes-historicas.mjs`. O teste em si fica em `teste-modelo.mjs`.
 

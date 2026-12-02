@@ -958,7 +958,11 @@ function renderPontos(){
     const fut=prevRel(arr,24).filter(q=>q[0]>0&&q[1]!=null);
     if(fut.length){ const mx=fut.reduce((a,b)=>b[1]>a[1]?b:a), sp=statusC(c,mx[1]), quando=new Date(Date.now()+mx[0]*3600e3);
       fc=mx[1]<=nivel+0.02?`Próx. 24 h: <b>sem subida prevista</b>`:`Próx. 24 h: máx <b class="${sp!=='ok'&&sp!=='na'?'st-'+sp:''}">${fmt(mx[1])} m</b> ${quando.toDateString()===new Date().toDateString()?'às':'amanhã às'} ${quando.getHours()}h`;
-      if(!p.id) fc+=' <span title="estimativa pela onda que desce o Itajaí-Açu (Blumenau → Gaspar → Ilhota) e pela maré">ⓘ</span>'; }
+      if(!p.id) fc+=' <span title="estimativa pela onda que desce o Itajaí-Açu (Blumenau → Gaspar → Ilhota) e pela maré">ⓘ</span>';
+      // limite de cima: o mesmo modelo com a chuva do modelo meteorológico mais chuvoso
+      const fw=p.id&&WETM?.[p.id]?prevRel(WETM[p.id],24).filter(q=>q[0]>0&&q[1]!=null):[];
+      if(fw.length){ const mw=fw.reduce((a,b)=>b[1]>a[1]?b:a)[1], sw=statusC(c,mw);
+        if(mw>Math.max(mx[1],nivel)+0.1) fc+=`<br><span class="small" title="Se cair a chuva do modelo meteorológico mais chuvoso (ECMWF, GFS ou ICON, o maior em cada hora). Nas cheias dos últimos 90 dias, o pico real ficou quase sempre entre a previsão e este valor.">🌧️ Com mais chuva: até <b class="${sw!=='ok'&&sw!=='na'?'st-'+sw:''}">${fmt(mw)} m</b></span>`; } }
     else fc='Próx. 24 h: sem previsão para este ponto';
     const tag=!c.oficial&&st!=='na'?' <span class="muted" title="cota derivada das cotas oficiais de Brusque pelas cheias medidas; não é oficial">*</span>':'';
     return `<button class="st-card pt" style="--c:${ST_COLOR[st]}" onclick="openFicha('${p.sensor}')" aria-label="Abrir ficha de ${p.nome}">
@@ -1344,10 +1348,11 @@ function renderCharts(){
   mkChart('chRain',{type:'bar',data:{labels,datasets:RAIN_PTS.map((p,k)=>({label:p.nome,data:rain.byPt[p.id].slice(a,b),backgroundColor:['#64748b','#a78bfa','#38bdf8','#22d3ee','#34d399','#f472b6'][k],stack:'r'}))},
     options:{maintainAspectRatio:false,animation:false,plugins:{nowLine:{i:i0-a},legend:{display:false},tooltip:{mode:'index',intersect:false}},scales:{x:{stacked:true,ticks:{maxTicksLimit:8}},y:{stacked:true,title:{display:true,text:'mm/h'}}}}});
 }
-let WET=null;
+let WET=null, WETM=null;
 function recompute(){ if(!rain) return;
-  // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora
-  WET=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; rain.byPt=keep; }
+  // cenário mais chuvoso: roda o modelo com o modelo meteorológico que prevê mais chuva em cada hora.
+  // No teste dos últimos 90 dias (com pluviômetros), o pico real das cheias ficou abaixo deste cenário em 37 de 38 previsões feitas 12 e 24 h antes.
+  WET=null; WETM=null; if(rain.modelos?.length>1){ const keep=rain.byPt; rain.byPt=rain.maxPt; runModel(); WET={IC:stats(byId('IC')),BQ:stats(byId('BQ'))}; WETM=Object.fromEntries(CH.map(s=>[s.id,model[s.id].slice()])); rain.byPt=keep; }
   runModel(); renderHeader(); renderKPIs(); renderETA(); renderTravel(); renderStations(); renderCards(); renderLive(); renderFicha(); renderRainTables(); renderCharts(); paintMap();
   renderAviso(); renderInmet(); renderHist(); renderSaude(); loadAbertos(); renderPontos(); }
 // ---------- menu de seções ----------
