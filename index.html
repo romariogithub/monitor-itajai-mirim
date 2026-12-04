@@ -118,6 +118,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .tv-line{position:absolute;top:11px;left:-30px;right:-30px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(56,189,248,.15),rgba(56,189,248,.7),rgba(56,189,248,.15));background-size:200% 100%;animation:flowbar 3s linear infinite;z-index:0}
 @keyframes flowbar{to{background-position:-200% 0}}
 .tv-h{position:relative;z-index:1;margin-top:24px;font-size:20px;font-weight:700}
+.tv-km{font-size:12px;color:var(--txt);opacity:.85;margin-top:-4px}
 .tv-det{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:700px){header{position:static}.travel{flex-direction:column}.tv-hop{min-width:0;padding:6px 0}.tv-line{display:none}.tv-h{margin-top:0;color:var(--acc)}.tv-h::before{content:'↓ '}}
 /* aba 3D */
@@ -1093,19 +1094,22 @@ function renderStations(){
       <td class="muted">${fmt(f.c.att)} / ${fmt(f.c.alr)} / ${fmt(f.c.emg)} ${f.c.oficial?'· oficial':'· derivada de Brusque'}</td></tr>`; }
   tblSt.innerHTML=h;
 }
+// distância pelo leito do rio (não em linha reta) do ponto anterior até este, em km: medida no traçado do
+// OpenStreetMap (Rio Itajaí-Mirim e, depois de Itajaí, o canal retificado), entre os sensores de cada ponto (dez/2026)
+const KM_RIO={BT:58,BQ:51,LM:11,IC:22};
 function renderTravel(){
   const fmtD=iso=>new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-  let h='', tot=0;
+  let h='', tot=0, totKm=0;
   CH.forEach((s,k)=>{
     const f=stats(s), st=statusC(f.c,f.now);
-    if(k>0){ const li=lagInfo(s); tot+=li.h;
+    if(k>0){ const li=lagInfo(s), km=KM_RIO[s.id]; tot+=li.h; totKm+=km||0;
       const badge=li.src==='medido'?`<span class="tag bg-ok">medido em ${li.n} cheias</span>`:li.src==='parcial'?`<span class="tag bg-warn">1 cheia medida</span>`:li.src==='acervo'?`<span class="tag bg-ok" title="${li.longo.nome}: mediana de ${li.longo.mediana} h em ${li.n} cheias passadas">acervo: ${li.n} cheias</span>`:`<span class="tag bg-na">referência</span>`;
       const det=li.p?.eventos?.length?li.p.eventos.map(e=>`${fmtD(e.pico)}: ${e.horas} h (+${fmt(e.subidaMontante,1)} m)`).join(' · '):li.src==='acervo'?`${li.longo.nome}: ${li.longo.mediana} h (mediana de ${li.n} cheias passadas), repartido entre os trechos`:'aguardando a próxima cheia';
-      h+=`<div class="tv-hop"><div class="tv-line"></div><div class="tv-h" data-num="${li.h}">${li.h} h</div>${badge}<div class="muted small tv-det" title="${det}">${det}</div></div>`; }
+      h+=`<div class="tv-hop"><div class="tv-line"></div><div class="tv-h" data-num="${li.h}">${li.h} h</div>${km?`<div class="tv-km" title="Distância seguindo as curvas do rio, não em linha reta (traçado do OpenStreetMap)">${km} km pelo rio</div>`:''}${badge}<div class="muted small tv-det" title="${det}">${det}</div></div>`; }
     h+=`<div class="tv-node"><span class="tv-dot" style="background:${ST_COLOR[st]};box-shadow:0 0 0 4px ${ST_COLOR[st]}33"></span><b>${s.nome.replace('Itajaí · ','')}</b><span class="muted small">${fmt(f.now)} m</span></div>`;
   });
   travel.innerHTML=h;
-  travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b>. A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Trechos ainda sem 2 cheias medidas usam o acervo de cheias passadas (ANA, SEMASA e Defesa Civil de SC): o tempo total medido de Brusque ou de Vidal Ramos até o canal é repartido entre eles. Sem acervo, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
+  travelNote.innerHTML=`Da cabeceira em Vidal Ramos até o canal retificado: cerca de <b>${tot} h</b> e <b>${totKm} km</b> seguindo as curvas do rio (em linha reta seriam uns 82 km). A previsão usa estes tempos. Com 2 ou mais cheias medidas num trecho, vale a mediana delas. Trechos ainda sem 2 cheias medidas usam o acervo de cheias passadas (ANA, SEMASA e Defesa Civil de SC): o tempo total medido de Brusque ou de Vidal Ramos até o canal é repartido entre eles. Sem acervo, vale o valor de referência (Defesa Civil de Brusque: 6 a 10 h de Vidal Ramos a Brusque). Considera-se cheia uma subida de 0,5 m ou mais no ponto de cima. No canal, a maré é descontada.`;
 }
 /* ============================ PRECISÃO DA PREVISÃO ============================ */
 // Precisão típica da previsão em cada ponto (erro médio, em cm): o acerto ao vivo quando já tem 100 previsões
