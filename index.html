@@ -25,6 +25,11 @@ body{margin:0;overflow-x:clip;font-family:Inter,Segoe UI,system-ui,sans-serif;ba
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0d1730,#0b1220);position:sticky;top:0;z-index:1000;flex-wrap:wrap}
 header h1{font-size:18px;margin:0;font-weight:650}
 header small{color:var(--mut);display:block;font-size:12px;margin-top:2px}
+header small.credito{color:#9fb3d1;font-size:11.5px;margin-top:3px}
+header small.credito b{color:var(--txt);font-weight:600}
+.rodape{max-width:1500px;margin:8px auto 0;padding:22px 22px 30px;border-top:1px solid var(--line);text-align:center;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--txt)}
+.rodape .rd-tit{font-weight:650;color:var(--mut);font-size:12.5px;letter-spacing:.02em}
+.rodape b{font-weight:650}
 .hdr-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pill{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--mut)}
 .pill b{color:var(--txt)}
@@ -264,6 +269,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
   <div>
     <h1><span class="shine">Monitor Hidrológico · Bacia do Rio Itajaí-Mirim</span></h1>
     <small>Vidal Ramos → Botuverá → Brusque → Limoeiro → Canal Retificado · com influência do Itajaí-Açu e da maré</small>
+    <small class="credito">💡 Idealizado por <b>Dennis Mantau</b></small>
   </div>
   <div class="hdr-right">
     <span class="pill"><span class="dot live-dot" id="liveDot" style="background:#64748b"></span>Sensores: <b id="liveTxt">—</b></span>
@@ -419,6 +425,11 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
   </div>
   <div class="banner info" id="bannerOn" style="display:none"></div>
 </main>
+<footer class="rodape">
+  <div class="rd-tit">Monitor Hidrológico · Bacia do Rio Itajaí-Mirim</div>
+  <div>💡 Uma ideia de <b>Dennis Mantau</b></div>
+  <div class="muted small">Dados públicos, coletados automaticamente a cada 15 minutos. A fonte oficial de alertas é a Defesa Civil: em emergência, ligue <b>199</b> ou <b>193</b>.</div>
+</footer>
 
 <div id="ficha" class="ficha" aria-hidden="true">
   <div class="ficha-bg" onclick="closeFicha()"></div>

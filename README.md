@@ -4,6 +4,8 @@ Portal de monitoramento do Rio Itajaí-Mirim (Vidal Ramos → Botuverá → Brus
 
 **Site: https://mirim.app.br**
 
+Idealizado por **Dennis Mantau**.
+
 **A fonte oficial de alertas é a Defesa Civil (199). A previsão deste portal é experimental.**
 
 ## Fontes
