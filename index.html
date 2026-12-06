@@ -204,6 +204,12 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .rd-bar b{font-variant-numeric:tabular-nums}
 .rd-scale{display:inline-block;width:64px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#27f5f5,#0099ff,#0000ff,#00ff00,#00cc00,#009900,#ffff00,#ffcc00,#ff9900,#ff0000,#ff00ff)}
 @media(max-width:700px){.maptg button{font-size:11.5px;padding:3px 8px}.rd-bar{gap:5px;padding:4px 7px}.rd-bar input{width:90px}.rd-bar small,.rd-scale{display:none}}
+.pv-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:rgba(11,18,32,.88);border:1px solid #2f4466;border-radius:8px;padding:5px 9px;color:#e6edf7;font:12px Inter,Segoe UI,system-ui,sans-serif;max-width:calc(100vw - 80px)}
+.pv-bar button{padding:2px 8px;font-size:12px;line-height:1.3}
+.pv-bar button.on{background:#0e4a6b;border-color:#1b6d99;color:#fff}
+.pv-rot span{display:inline-block;background:rgba(11,18,32,.82);color:#fff;border:1px solid #2f4466;border-radius:5px;padding:1px 5px;font:600 11px Inter,Segoe UI,system-ui,sans-serif;white-space:nowrap}
+.pv-esc{display:flex;flex-wrap:wrap;gap:0;align-items:stretch;border-radius:4px;overflow:hidden;font-size:10.5px;line-height:1}
+.pv-esc span{padding:3px 5px;color:#0b1220;font-weight:600;white-space:nowrap}
 .lg-img{width:14px;height:10px;vertical-align:middle;margin-right:5px;border-radius:2px}
 .leaflet-popup-content .muted{color:#8ea0bd}
 /* cabeçalho: botões extras */
@@ -294,7 +300,7 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
       <label class="muted"><input type="radio" name="mmode" value="now" checked onchange="paintMap()"> situação atual</label>
       <label class="muted"><input type="radio" name="mmode" value="f24" onchange="paintMap()"> máximo próximas 24 h</label>
     </span></h2>
-    <div class="chips maptg" id="mapTg"><button data-l="radar" title="Radar de chuva das últimas 2 horas (radares da Defesa Civil de SC em Joinville e Lontras)">🌧️ Radar de chuva</button><button data-l="cloud" title="Imagem de satélite das nuvens (GOES-East, NASA), atualizada a cada 10 min">☁️ Nuvens (satélite)</button><button data-l="flood" title="Carta de suscetibilidade a inundação do Serviço Geológico do Brasil">🌊 Áreas sujeitas a inundação</button><button data-l="risk" title="Setores de risco mapeados pelo Serviço Geológico do Brasil">⚠️ Setores de risco</button></div>
+    <div class="chips maptg" id="mapTg"><button data-l="radar" title="Radar de chuva das últimas 2 horas (radares da Defesa Civil de SC em Joinville e Lontras)">🌧️ Radar de chuva</button><button data-l="prev" title="Chuva acumulada prevista para as próximas 24, 48, 72 ou 96 horas (média dos modelos ECMWF, GFS e ICON)">☔ Chuva prevista</button><button data-l="cloud" title="Imagem de satélite das nuvens (GOES-East, NASA), atualizada a cada 10 min">☁️ Nuvens (satélite)</button><button data-l="flood" title="Carta de suscetibilidade a inundação do Serviço Geológico do Brasil">🌊 Áreas sujeitas a inundação</button><button data-l="risk" title="Setores de risco mapeados pelo Serviço Geológico do Brasil">⚠️ Setores de risco</button></div>
     <div id="map"></div>
     <div id="map3dWrap" style="display:none">
       <div id="map3d"></div>
@@ -533,7 +539,7 @@ function paintMap(){
 // Áreas inundáveis e setores de risco: Serviço Geológico do Brasil (SGB/CPRM), serviço WMS público.
 const SGB='https://geoportal.sgb.gov.br/server/';
 const LEG_INUND=[["Alta","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljSgdkTVNbQxd/gGf3TIVIACuMF9roF9uFPgaO5UIfPwwlIDk+XC8Fn4jL01IAAAAASUVORK5CYII="],["Média","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljUEZzU1NbQxd/gGf3TIVIACuMF9roF9uFPgaO5UIfPwwlIDk+WkUFEy5jmw4AAAAASUVORK5CYII="],["Baixa","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAN0lEQVQ4je3MMREAMAgDQHIXQfGvAkd0Zk628gKe3TMVIgGsMF5oo19sF/oYOJYLffwwlIDk+ABY9QSz4nqJXQAAAABJRU5ErkJggg=="]], LEG_RISCO=[["Muito alto","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5ysCwmYGKgIWahqEYKM3A4MtAJniK5EvauZBagIVqJkHBqIGUAxYqmIECRg0cUWH4lEoF7eD3MgCF2wWBfMl2zgAAAABJRU5ErkJggg=="],["Alto","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5OoNhMwMVAQs1DUMxUDqDwZeBTPAUyZe0cyG1AAvVTIKCUQMpByxUMAMFjBo4osLwKZUK2sHvZQBV2QexMJ2SbwAAAABJRU5ErkJggg=="],["Médio","iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAQElEQVQ4jWN5+pRhMwMVAQs1DUMxUFqawZeBTPAUyZe0cyG1AAvVTIKCUQMpByxUMAMFjBo4osLwKZUK2sHvZQBwqghLGaCfkwAAAABJRU5ErkJggg=="]];
-let radarLayer, floodLayer, riskLayer, cloudLayer, rdCtl;
+let radarLayer, floodLayer, riskLayer, cloudLayer, rdCtl, prevLayer, pvCtl;
 // Nuvens: satélite GOES-East (NASA GIBS), cor natural de dia e infravermelho à noite; imagem mais recente disponível
 const NUVENS_URL=()=>'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GOES-East_ABI_GeoColor/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png?v='+Math.floor(Date.now()/6e5);
 function initCamadas(){
@@ -551,21 +557,101 @@ function initCamadas(){
     d.querySelector('#rdRange').oninput=ev=>{ RADAR.play=false; d.querySelector('#rdPlay').textContent='▶'; mostrarQuadro(+ev.target.value); };
     return d; };
   rdCtl.addTo(map);
+  map.createPane('chuvaprev').style.zIndex=340; map.getPane('chuvaprev').style.pointerEvents='none';
+  prevLayer=L.layerGroup();   // desligado até a pessoa ligar
+  pvCtl=L.control({position:'bottomleft'});
+  pvCtl.onAdd=()=>{ const d=L.DomUtil.create('div','pv-bar');
+    d.innerHTML='<span>☔ Próximas</span>'+PV_HORAS.map(h=>`<button data-h="${h}" class="${h===PV.h?'on':''}">${h} h</button>`).join('')+'<span id="pvInfo" class="muted"></span>';
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    d.addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return; PV.h=+b.dataset.h; d.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); desenharChuvaPrev(); syncCamadas(); });
+    return d; };
+  pvCtl.addTo(map);
+  setInterval(()=>{ if(map.hasLayer(prevLayer)&&Date.now()-(PV.dados?.t||0)>60*60e3) carregarChuvaPrev(); },10*60e3);
   map.on('overlayadd overlayremove',syncCamadas);
   map.on('click',consultarAreas);
   document.getElementById('mapTg').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return;
-    const l={radar:radarLayer,cloud:cloudLayer,flood:floodLayer,risk:riskLayer}[b.dataset.l]; map.hasLayer(l)?map.removeLayer(l):map.addLayer(l); syncCamadas(); });
+    const l={radar:radarLayer,cloud:cloudLayer,flood:floodLayer,risk:riskLayer,prev:prevLayer}[b.dataset.l]; map.hasLayer(l)?map.removeLayer(l):map.addLayer(l); syncCamadas(); });
   syncCamadas(); setInterval(tickRadar,700);
 }
 function syncCamadas(){
-  const on={radar:map.hasLayer(radarLayer),cloud:map.hasLayer(cloudLayer),flood:map.hasLayer(floodLayer),risk:map.hasLayer(riskLayer)};
+  const on={radar:map.hasLayer(radarLayer),cloud:map.hasLayer(cloudLayer),flood:map.hasLayer(floodLayer),risk:map.hasLayer(riskLayer),prev:map.hasLayer(prevLayer)};
   mapTg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',on[b.dataset.l]));
   rdCtl.getContainer().style.display=on.radar?'':'none';
   if(on.radar&&Date.now()-RADAR.carregado>10*60e3) carregarRadar();
+  pvCtl.getContainer().style.display=on.prev?'':'none';
+  if(on.prev&&Date.now()-(PV.dados?.t||0)>60*60e3) carregarChuvaPrev();
   const leg=(l,t)=>l.map(([n,img])=>`<span><img class="lg-img" alt="" src="data:image/png;base64,${img}">${t} ${n.toLowerCase()}</span>`).join('');
   if(on.cloud) cloudLayer.setUrl(NUVENS_URL());
-  legendSgb.style.display=on.flood||on.risk||on.cloud?'':'none';
-  legendSgb.innerHTML=(on.cloud?'<span>☁️ Nuvens: satélite GOES-East (NASA), imagem mais recente, com 30 a 60 min de atraso. De dia em cor natural; à noite, infravermelho. Nuvem não quer dizer chuva: a chuva aparece no radar.</span>':'')+(on.flood?leg(LEG_INUND,'Suscetibilidade'):'')+(on.risk?leg(LEG_RISCO,'Risco'):'')+(on.flood||on.risk?'<span>Fonte: Serviço Geológico do Brasil. Toque no mapa para ver os detalhes do local. Itajaí ainda não tem carta de suscetibilidade publicada.</span>':'');
+  legendSgb.style.display=on.flood||on.risk||on.cloud||on.prev?'':'none';
+  legendSgb.innerHTML=(on.prev?legendaChuvaPrev():'')+(on.cloud?'<span>☁️ Nuvens: satélite GOES-East (NASA), imagem mais recente, com 30 a 60 min de atraso. De dia em cor natural; à noite, infravermelho. Nuvem não quer dizer chuva: a chuva aparece no radar.</span>':'')+(on.flood?leg(LEG_INUND,'Suscetibilidade'):'')+(on.risk?leg(LEG_RISCO,'Risco'):'')+(on.flood||on.risk?'<span>Fonte: Serviço Geológico do Brasil. Toque no mapa para ver os detalhes do local. Itajaí ainda não tem carta de suscetibilidade publicada.</span>':'');
+}
+// ---------- chuva prevista acumulada (camada do mapa) ----------
+// Grade de 0,1° (~11 km) sobre a bacia, com a média dos modelos ECMWF, GFS e ICON (Open-Meteo), como no resto do site.
+// Só é consultada quando a pessoa liga a camada, e vale por 1 h. Cores em faixas de mm, no estilo dos mapas do INMET,
+// mas sem vermelho: no portal, vermelho é só para rio em cheia.
+const PV_HORAS=[24,48,72,96];
+const PV={h:24,dados:null,carregando:false,img:null,rotulos:null};
+const PV_GRADE={lat0:-27.75,lon0:-49.75,passo:0.1,ny:12,nx:14};
+const PV_ESC=[[1,'#b3e5fc'],[5,'#4fc3f7'],[10,'#1e88e5'],[20,'#43a047'],[30,'#9ccc65'],[40,'#fdd835'],[50,'#fb8c00'],[75,'#d81b9a'],[100,'#7b1fa2']];
+const PV_NOME={ecmwf_ifs025:'ECMWF',gfs_seamless:'GFS',icon_seamless:'ICON'};
+const pvCor=v=>{ let c=null; if(v!=null) for(const [m,col] of PV_ESC) if(v>=m) c=col; return c; };
+const pvMsg=h=>{ const e=document.getElementById('pvInfo'); if(e) e.innerHTML=h; };
+async function carregarChuvaPrev(){
+  if(PV.carregando) return; PV.carregando=true; pvMsg('carregando…');
+  try{
+    const G=PV_GRADE, la=[], lo=[];
+    for(let i=0;i<G.ny;i++) for(let j=0;j<G.nx;j++){ la.push((G.lat0+i*G.passo).toFixed(2)); lo.push((G.lon0+j*G.passo).toFixed(2)); }
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=precipitation&models=${Object.keys(PV_NOME)}&forecast_days=6&timezone=GMT&timeformat=unixtime`);
+    if(!r.ok) throw new Error('Open-Meteo '+r.status); let j=await r.json(); if(!Array.isArray(j)) j=[j];
+    if(j.length!==G.ny*G.nx) throw new Error('grade incompleta');
+    const T=j[0].hourly.time.map(t=>t*1000), i0=T.findIndex(t=>t>Date.now()); if(i0<0) throw new Error('previsão sem horas futuras');
+    const soma=Object.fromEntries(PV_HORAS.map(h=>[h,[]])), usados=new Set();
+    for(const p of j){
+      const ks=Object.keys(p.hourly).filter(k=>k.startsWith('precipitation_')&&p.hourly[k].some(x=>x!=null)); ks.forEach(k=>usados.add(k.slice(14)));
+      // valor de cada hora = chuva da hora que termina nela; média dos modelos que têm valor naquela hora
+      const media=T.map((_,t)=>{ const v=ks.map(k=>p.hourly[k][t]).filter(x=>x!=null); return v.length?v.reduce((a,b)=>a+b,0)/v.length:null; });
+      for(const h of PV_HORAS){ const w=media.slice(i0,i0+h); soma[h].push(w.length===h&&w.every(x=>x!=null)?w.reduce((a,b)=>a+b,0):null); }
+    }
+    PV.dados={t:Date.now(), ini:T[i0]-3600e3, fim:Object.fromEntries(PV_HORAS.map(h=>[h,T[i0+h-1]??null])), soma, modelos:[...usados].map(k=>PV_NOME[k]||k)};
+    PV.carregando=false; desenharChuvaPrev(); syncCamadas(); return;
+  }catch(e){ console.warn('chuva prevista no mapa:',e); pvMsg('<span style="color:var(--erro)">não foi possível carregar agora</span>'); }
+  PV.carregando=false;
+}
+// valor no ponto, interpolado entre os 4 pontos da grade em volta
+function pvValor(lat,lon,h=PV.h){
+  const G=PV_GRADE, s=PV.dados?.soma[h]; if(!s) return null;
+  const y=(lat-G.lat0)/G.passo, x=(lon-G.lon0)/G.passo; if(y<-0.5||x<-0.5||y>G.ny-0.5||x>G.nx-0.5) return null;
+  const yc=Math.max(0,Math.min(G.ny-1,y)), xc=Math.max(0,Math.min(G.nx-1,x)), i=Math.min(G.ny-2,Math.floor(yc)), j=Math.min(G.nx-2,Math.floor(xc)), fy=yc-i, fx=xc-j;
+  const q=[s[i*G.nx+j],s[i*G.nx+j+1],s[(i+1)*G.nx+j],s[(i+1)*G.nx+j+1]]; if(q.some(z=>z==null)) return null;
+  return q[0]*(1-fx)*(1-fy)+q[1]*fx*(1-fy)+q[2]*(1-fx)*fy+q[3]*fx*fy;
+}
+function desenharChuvaPrev(){
+  if(!prevLayer) return; prevLayer.clearLayers(); const d=PV.dados; if(!d) return;
+  const G=PV_GRADE, S=G.lat0-G.passo/2, N=G.lat0+(G.ny-0.5)*G.passo, W=G.lon0-G.passo/2, E=G.lon0+(G.nx-0.5)*G.passo;
+  const cw=G.nx*16, ch=G.ny*16, cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+  const ctx=cv.getContext('2d'), img=ctx.createImageData(cw,ch), rgb=c=>[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));
+  for(let py=0;py<ch;py++) for(let px=0;px<cw;px++){
+    const col=pvCor(pvValor(N-(py+.5)/ch*(N-S), W+(px+.5)/cw*(E-W))); if(!col) continue;
+    const [r,g,b]=rgb(col), o=(py*cw+px)*4; img.data[o]=r; img.data[o+1]=g; img.data[o+2]=b; img.data[o+3]=255; }
+  ctx.putImageData(img,0,0);
+  L.imageOverlay(cv.toDataURL(),[[S,W],[N,E]],{pane:'chuvaprev',opacity:.6,interactive:false,
+    attribution:'Chuva prevista: <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a>'}).addTo(prevLayer);
+  // valor escrito em cada cidade, como nos mapas do INMET
+  for(const p of RAIN_PTS){ const v=pvValor(p.lat,p.lon); if(v==null) continue;
+    L.marker([p.lat,p.lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'pv-rot',iconSize:null,iconAnchor:[-10,22],
+      html:`<span title="${escH(p.nome)}">${Math.round(v)} mm</span>`})}).addTo(prevLayer); }
+  const vs=d.soma[PV.h].filter(x=>x!=null), mx=vs.length?Math.max(...vs):null;
+  pvMsg(d.fim[PV.h]?`até ${fmtDH(d.fim[PV.h])}${mx!=null?` · máx. no mapa <b>${Math.round(mx)} mm</b>`:''}`:'previsão não chega tão longe');
+}
+function legendaChuvaPrev(){
+  const d=PV.dados;
+  return `<span style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap">☔ Chuva prevista (mm) <span class="pv-esc">${PV_ESC.map(([m,c],k)=>`<span style="background:${c}${k>=7?';color:#fff':''}">${m}${k===PV_ESC.length-1?'+':''}</span>`).join('')}</span></span>`+
+    `<span>Soma da chuva prevista ${d?`de ${fmtDH(d.ini)} até ${d.fim[PV.h]?fmtDH(d.fim[PV.h]):'—'} (próximas ${PV.h} h)`:`nas próximas ${PV.h} h`}: média dos modelos ${d?.modelos?.join(', ')||'ECMWF, GFS e ICON'}, pelo Open-Meteo, numa grade de 11 km. Abaixo de 1 mm fica sem cor. Toque no mapa para ver o valor do local. Nas chuvas fortes, a chuva que cai costuma passar da prevista.</span>`;
+}
+function popupChuvaPrev(ll){
+  if(!PV.dados) return; const vs=PV_HORAS.map(h=>[h,pvValor(ll.lat,ll.lng,h)]); if(vs.every(x=>x[1]==null)) return;
+  L.popup().setLatLng(ll).setContent(`<b>☔ Chuva prevista aqui</b><br>`+vs.filter(x=>x[1]!=null).map(([h,v])=>`${h===PV.h?'<b>':''}próximas ${h} h: ${fmt(v,0)} mm${h===PV.h?'</b>':''}`).join('<br>')+
+    `<br><span class="muted small">média dos modelos ${PV.dados.modelos.join(', ')}</span>`).openOn(map);
 }
 // ---------- radar ----------
 // Fonte principal: radares meteorológicos da Defesa Civil de SC (Joinville e Lontras, os que cobrem a bacia), uma imagem a cada 10 min,
@@ -659,7 +745,7 @@ function tickRadar(){
 }
 // clique no mapa: o que o SGB diz sobre aquele ponto
 async function consultarAreas(ev){
-  const qf=map.hasLayer(floodLayer), qr=map.hasLayer(riskLayer); if(!qf&&!qr) return;
+  const qf=map.hasLayer(floodLayer), qr=map.hasLayer(riskLayer); if(!qf&&!qr){ if(map.hasLayer(prevLayer)) popupChuvaPrev(ev.latlng); return; }
   const q=svc=>fetch(`${SGB}rest/services/gestaoterritorial/${svc}/FeatureServer/0/query?geometry=${ev.latlng.lng},${ev.latlng.lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json`).then(r=>r.json()).then(j=>j.features||[]).catch(()=>[]);
   const pop=L.popup().setLatLng(ev.latlng).setContent('<span class="muted">Consultando o Serviço Geológico do Brasil…</span>').openOn(map);
   const [fi,fr]=await Promise.all([qf?q('inundacao'):[],qr?q('risco'):[]]);
