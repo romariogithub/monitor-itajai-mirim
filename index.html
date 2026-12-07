@@ -980,7 +980,6 @@ function renderInmet(){
     return `Bacia do Itajaí-Mirim: ${m.length?'<b>'+m.map(escH).join(', ')+'</b>':'nenhum município'}. Bacia do Itajaí-Açu: ${o.length?o.map(escH).join(', '):'nenhum outro município'}.`; };
   const lista=L.map(a=>`<div class="im" style="--ic:${corOk(a.cor)}"><h4>${escH(a.tipo)}<span class="sv">${escH(a.severidade||'Aviso')}</span><span class="muted small" style="font-weight:400">${periodoInmet(a.inicio,a.fim)}${a.alterado?' · aviso atualizado':''}</span></h4>
       ${a.riscos.length?`<p><b>Riscos:</b> ${a.riscos.map(escH).join(' ')}</p>`:''}
-      ${a.instrucoes.length?`<p><b>O que fazer:</b></p><ul>${a.instrucoes.map(x=>'<li>'+escH(x)+'</li>').join('')}</ul>`:''}
       <p class="muted small">${mun(a)}</p></div>`).join('');
   el.innerHTML=`<details ${abertoAviso(el.id,sig,grave)?'open':''}><summary>⛈️ <b>INMET</b><span class="flag">${top?escH(top.severidade||'Aviso'):'Sem avisos'}</span><span class="muted small">${top?`${L.length} aviso${L.length>1?'s':''}: ${escH(resumo)}`:'avisos para as bacias do Itajaí-Mirim e do Itajaí-Açu'}${velho}</span><span class="mais">${grave?'':top?'ver avisos':'detalhes'}</span></summary>
     ${lista?`<div class="ims">${lista}</div>`:'<p class="txt">O INMET não tem aviso meteorológico ativo para as bacias do Itajaí-Mirim e do Itajaí-Açu agora.</p>'}
