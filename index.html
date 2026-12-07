@@ -236,7 +236,10 @@ h1 .shine{background:linear-gradient(110deg,#e6edf7 0%,#e6edf7 40%,#fff 46%,#7dd
 .aviso-of .al img{max-width:100%;max-height:340px;border-radius:8px;margin-top:8px;display:block}
 /* Defesa Civil e INMET lado a lado quando os dois aparecem (no celular, um embaixo do outro) */
 .aviso-of{align-self:start;min-width:0}.aviso-of.meia{grid-column:span 6}
+.aviso-of.meia.cheia{grid-column:span 12}
 @media(max-width:1100px){.aviso-of.meia{grid-column:span 12}}
+.aviso-of .ims{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:10px;margin-top:10px;align-items:start}
+.aviso-of .ims .im{margin-top:0}
 .aviso-of .im{margin-top:10px;padding:9px 12px;border-radius:8px;border:1px solid var(--line);border-left:4px solid var(--ic,#eab308);background:rgba(255,255,255,.02)}
 .aviso-of .im h4{margin:0 0 4px;font-size:13.5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .aviso-of .im .sv{padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--ic,#eab308);color:#0b1220}
@@ -931,14 +934,23 @@ function renderAviso(){
   const A=LIVE?.aviso, el=document.getElementById('avisoOficial'), S=A?.situacao, AL=A?.alerta;
   if(!S&&!AL){ el.style.display='none'; return; }
   const nv={normalidade:'ok',aviso:'warn',atencao:'warn',alerta:'alert',emergencia:'crit'}[S?.codigo]||'na';
-  const grave=!!AL||nv!=='ok';
-  el.style.display=''; el.style.setProperty('--c',ST_COLOR[AL&&nv==='ok'?'alert':nv]);
+  const grave=!!AL||nv!=='ok', sig=(S?.flag||'')+'|'+(AL?.titulo||'');
+  el.style.display=''; el.dataset.sig=sig; el.style.setProperty('--c',ST_COLOR[AL&&nv==='ok'?'alert':nv]);
   const quando=S?.atualizado_em?' · atualizado '+fmtDH(S.atualizado_em):'';
   const txt=escH(S?.conteudo||'').replace(/\r?\n/g,'<br>');
   const alerta=AL?`<div class="al"><b>⚠ Alerta da Defesa Civil: ${escH(AL.titulo||'')}</b>${AL.conteudo_html?`<div>${escH(soTexto(AL.conteudo_html)).replace(/\n/g,'<br>')}</div>`:''}${urlOk(AL.imagem?.url)?`<img src="${escH(AL.imagem.url)}" alt="${escH(AL.titulo||'Alerta')}">`:''}${urlOk(AL.link)?`<a href="${escH(AL.link)}" target="_blank" rel="noopener">Saiba mais</a>`:''}</div>`:'';
-  el.innerHTML=`<details ${grave?'open':''}><summary>📢 <b>Defesa Civil de Itajaí</b><span class="flag">${escH(S?.flag||'Alerta')}</span><span class="muted small">boletim oficial${quando}</span><span class="mais">${grave?'':'ver boletim'}</span></summary>
+  el.innerHTML=`<details ${abertoAviso(el.id,sig,grave)?'open':''}><summary>📢 <b>Defesa Civil de Itajaí</b><span class="flag">${escH(S?.flag||'Alerta')}</span><span class="muted small">boletim oficial${quando}</span><span class="mais">${grave?'':'ver boletim'}</span></summary>
     ${txt?`<p class="txt">${txt}</p>`:''}${alerta}<p class="muted small" style="margin:6px 0 0">Fonte: <a href="https://monitoramento.defesacivil.itajai.sc.gov.br/" target="_blank" rel="noopener">monitoramento da Defesa Civil de Itajaí</a>. Em emergência, ligue 199 ou 193.</p></details>`;
+  ajustaAvisos();
 }
+// Os dois avisos ficam lado a lado quando estão fechados. Quando um deles está aberto, os dois ocupam a largura toda:
+// lado a lado, o aberto ficava comprido e sobrava um vazio grande ao lado do outro.
+function ajustaAvisos(){ const ds=[avisoOficial,avisoInmet], aberto=ds.some(e=>e.style.display!=='none'&&e.querySelector('details')?.open); ds.forEach(e=>e.classList.toggle('cheia',aberto)); }
+document.addEventListener('toggle',ev=>{ if(ev.target.closest?.('.aviso-of')) ajustaAvisos(); },true);
+// se a pessoa abriu ou fechou um aviso, a atualização de 5 em 5 min respeita a escolha, até o aviso mudar
+const TOQUE_AVISO={};
+document.addEventListener('click',ev=>{ const sm=ev.target.closest?.('.aviso-of summary'); if(!sm) return; const box=sm.closest('.aviso-of'); TOQUE_AVISO[box.id]={v:!sm.parentElement.open,sig:box.dataset.sig}; },true);
+const abertoAviso=(id,sig,grave)=>{ const t=TOQUE_AVISO[id]; return t&&t.sig===sig?t.v:grave; };
 // ---------- avisos meteorológicos do INMET para a região (o coletor filtra pelos municípios do portal) ----------
 const MUN_MIRIM=['Vidal Ramos','Presidente Nereu','Botuverá','Guabiruba','Brusque','Itajaí'];
 function periodoInmet(a,b){
@@ -951,11 +963,11 @@ function periodoInmet(a,b){
 }
 function renderInmet(){
   const I=LIVE?.inmet, el=document.getElementById('avisoInmet'), dc=document.getElementById('avisoOficial');
-  if(!I){ el.style.display='none'; dc.classList.remove('meia'); return; }
+  if(!I){ el.style.display='none'; dc.classList.remove('meia'); ajustaAvisos(); return; }
   const agora=Date.now(), L=(I.avisos||[]).filter(a=>!a.fim||Date.parse(a.fim)>agora);
   const corOk=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#eab308';
-  const top=L[0], grave=L.some(a=>a.grau>=2);
-  el.style.display=''; el.style.setProperty('--c',top?corOk(top.cor):ST_COLOR.ok);
+  const top=L[0], grave=L.some(a=>a.grau>=2), sig=L.map(a=>a.tipo+a.inicio+a.severidade).join('|');
+  el.style.display=''; el.dataset.sig=sig; el.style.setProperty('--c',top?corOk(top.cor):ST_COLOR.ok);
   const meia=dc.style.display!=='none'; el.classList.toggle('meia',meia); dc.classList.toggle('meia',meia);
   // resumo: cada tipo com os dias em que vale ("Tempestade hoje e amanhã")
   const dSP=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}), hoje=hojeSP(), am=dSP(agora+864e5);
@@ -970,9 +982,10 @@ function renderInmet(){
       ${a.riscos.length?`<p><b>Riscos:</b> ${a.riscos.map(escH).join(' ')}</p>`:''}
       ${a.instrucoes.length?`<p><b>O que fazer:</b></p><ul>${a.instrucoes.map(x=>'<li>'+escH(x)+'</li>').join('')}</ul>`:''}
       <p class="muted small">${mun(a)}</p></div>`).join('');
-  el.innerHTML=`<details ${grave?'open':''}><summary>⛈️ <b>INMET</b><span class="flag">${top?escH(top.severidade||'Aviso'):'Sem avisos'}</span><span class="muted small">${top?`${L.length} aviso${L.length>1?'s':''}: ${escH(resumo)}`:'avisos para as bacias do Itajaí-Mirim e do Itajaí-Açu'}${velho}</span><span class="mais">${grave?'':top?'ver avisos':'detalhes'}</span></summary>
-    ${lista||'<p class="txt">O INMET não tem aviso meteorológico ativo para as bacias do Itajaí-Mirim e do Itajaí-Açu agora.</p>'}
+  el.innerHTML=`<details ${abertoAviso(el.id,sig,grave)?'open':''}><summary>⛈️ <b>INMET</b><span class="flag">${top?escH(top.severidade||'Aviso'):'Sem avisos'}</span><span class="muted small">${top?`${L.length} aviso${L.length>1?'s':''}: ${escH(resumo)}`:'avisos para as bacias do Itajaí-Mirim e do Itajaí-Açu'}${velho}</span><span class="mais">${grave?'':top?'ver avisos':'detalhes'}</span></summary>
+    ${lista?`<div class="ims">${lista}</div>`:'<p class="txt">O INMET não tem aviso meteorológico ativo para as bacias do Itajaí-Mirim e do Itajaí-Açu agora.</p>'}
     <p class="muted small" style="margin:8px 0 0">Avisos oficiais do <a href="https://portal.inmet.gov.br/" target="_blank" rel="noopener">INMET</a> (Instituto Nacional de Meteorologia), só os que pegam algum município das bacias do Itajaí-Mirim e do Itajaí-Açu, em amarelo (perigo potencial), laranja (perigo) e vermelho (grande perigo). Eles tratam do tempo (chuva, vento, granizo) e não do nível dos rios. Em emergência, ligue 199 ou 193.</p></details>`;
+  ajustaAvisos();
 }
 
 // ---------- maré medida: marégrafo de Cabeçudas (Defesa Civil de Itajaí) ----------
