@@ -63,6 +63,7 @@ main{padding:18px 22px;display:grid;gap:16px;grid-template-columns:repeat(12,1fr
 .pt .lv .trend{font-size:12px;margin:0}
 .st-card.pt svg.ch{height:auto;margin-top:4px}
 .pt .fc{font-size:11.5px;color:var(--mut)} .pt .fc b{color:var(--txt);font-weight:600}
+.pt .tprev{display:block;margin-top:4px;padding:6px 8px;border:1px dashed #4b5a85;border-radius:8px;background:rgba(165,180,252,.06);line-height:1.5} .pt .tprev .tp-tt{display:block;color:#c7d2fe;font-weight:600} .pt .tprev .tp-tt i{font-weight:400;color:var(--mut)}
 .pt .wx{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-top:1px solid var(--line);padding-top:7px;margin-top:2px;font-size:11px;text-align:center;line-height:1.35}
 .pt .wx small{display:block;color:var(--mut);font-size:10.5px}
 .pt .wx .ic{display:block;font-size:17px;line-height:1.25}
@@ -1041,6 +1042,7 @@ function cardSemasa(){
   const ant=S.turbidez.filter(p=>Date.parse(p[0])<=t-3*3600e3).at(-1);
   let tr=''; if(ant){ const d=ntu-ant[1]; tr=Math.abs(d)<5?'<span class="trend muted" title="variação nas últimas 3 h">■ estável</span>':`<span class="trend ${d>0?'st-warn':'st-ok'}" title="variação nas últimas 3 h">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d),0)} em 3 h</span>`; }
   const med=S.turbidez.map(p=>[(Date.parse(p[0])-Date.now())/3600e3,p[1]]).filter(p=>p[0]>=-24);
+  const PT=prevTurbidez(med.at(-1),lim);   // previsão experimental (null se desligada ou sem dados)
   const clM=(S.cloreto||[]).filter(p=>p[1]!=null).at(-1)?.[1], clJ=(S.cloreto||[]).filter(p=>p[2]!=null).at(-1)?.[2], cl=clM!=null||clJ!=null?[null,clM??null,clJ??null]:null;   // última leitura de cada lado
   const clTxt=cl?(()=>{ const mx=Math.max(cl[1]??0,cl[2]??0); return `Cloreto (cunha salina): <b class="${mx>limC?'st-alert':''}">${cl[1]!=null?fmt(cl[1],0):'—'}</b> mg/L montante · <b class="${mx>limC?'st-alert':''}">${cl[2]!=null?fmt(cl[2],0):'—'}</b> jusante <span class="muted">(limite ${limC})</span>`; })():'Cloreto: sem leitura recente';
   return `<a class="st-card pt" style="--c:${col};text-decoration:none" href="${S.fonte||'https://semasaitajai.com.br/qualidade/agua-bruta'}" target="_blank" rel="noopener" aria-label="Abrir a página de água bruta da SEMASA">
@@ -1049,8 +1051,27 @@ function cardSemasa(){
     <span class="lv"><b>${fmt(ntu,0)}<span>NTU</span></b>${tr}</span>
     <span class="stt"><i></i>${lbl}</span>
     <span class="when ${age>180?'late':''}">${fmtDH(t)}${age>180?` · leitura atrasada (${idade(age)})`:''}</span>
-    ${miniGraf({W:240,H:84,x0:-24,x1:0,med,prev:[],refs:[{v:lim,col:'#eab308',lbl:'normal até'}],col,id:'gsem',minSpan:20,rot:['−24 h','','agora'],aria:'Turbidez da água bruta nas últimas 24 h'})}
+    ${PT?miniGraf({W:240,H:84,x0:-24,x1:48,med,prev:PT.linha,refs:[{v:lim,col:'#eab308',lbl:'normal até'}],col,colPrev:'#a5b4fc',id:'gsem',minSpan:20,rot:['−24 h','agora','+48 h'],aria:'Turbidez da água bruta nas últimas 24 h e a previsão do site para as próximas 48 h'})
+      :miniGraf({W:240,H:84,x0:-24,x1:0,med,prev:[],refs:[{v:lim,col:'#eab308',lbl:'normal até'}],col,id:'gsem',minSpan:20,rot:['−24 h','','agora'],aria:'Turbidez da água bruta nas últimas 24 h'})}
+    ${PT?PT.html:''}
     <span class="fc">${clTxt}</span></a>`;
+}
+// ---------- previsão de turbidez (experimental) ----------
+// Calculada pelo coletor (turbidez.mjs) com a turbidez de agora, a chuva medida e prevista, a umidade do solo e o nível em
+// Vidal Ramos. Para tirar do site: MOSTRAR_PREV_TURBIDEZ=false (e PREVER_TURBIDEZ=false no coletor.mjs).
+const MOSTRAR_PREV_TURBIDEZ=true;
+function prevTurbidez(ult,lim){
+  const P=LIVE?.turbidezPrev; if(!MOSTRAR_PREV_TURBIDEZ||!ult||!P?.pontos?.length) return null;
+  if(Date.now()-Date.parse(P.base.t)>6*3600e3) return null;   // previsão velha: melhor não mostrar
+  const agora=Date.now(), linha=[ult,...P.pontos.map(p=>[(Date.parse(p.t)-agora)/3600e3,p.v])];
+  const c=v=>v>lim*3?'st-alert':v>lim?'st-warn':'';
+  const itens=P.pontos.filter(p=>p.h!==12).map(p=>`${p.h} h: <b class="${c(p.v)}">≈${fmt(p.v,0)}</b>`).join(' · ');
+  const p24=P.pontos.find(p=>p.h===24), t24=P.teste?.[24];
+  const passa=P.pontos.filter(p=>p.v>lim&&ult[1]<=lim)[0];
+  return { linha, html:`<span class="fc tprev"><span class="tp-tt">Previsão do site <i>(estimativa, não é medição)</i></span>
+    ${itens} NTU${p24?`<br><span class="muted">Em 24 h, o mais provável é entre ${fmt(p24.lo,0)} e ${fmt(p24.hi,0)} NTU.</span>`:''}
+    ${passa?`<br><span class="st-warn">Pode passar do normal (${lim} NTU) em cerca de ${passa.h} h.</span>`:''}
+    <br><span class="muted">Feita com a chuva prevista, o solo e o nível do rio${t24?`; no teste com 3 anos de dados errou em média ${fmt(t24.erro,0)} NTU em 24 h`:''}. Chuva diferente da prevista muda o resultado.</span></span>` };
 }
 function renderPontos(){
   if(!rain||!model) return;

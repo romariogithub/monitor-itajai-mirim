@@ -64,6 +64,21 @@ export async function semasaJanela(ini, fim) {
     return a.filter(p => p.nivelDigitalMontante != null).map(p => [new Date(p.dataHoraMedicao).toISOString(), p.nivelDigitalMontante]);
   });
 }
+// turbidez da água bruta (NTU), de hora em hora; 0 quer dizer sem leitura (água de rio nunca tem turbidez zero)
+export async function semasaTurbJanela(ini, fim) {
+  return comCache(`semasaturb-${ymd(ini)}-${ymd(fim)}`, fim < Date.now() - 2 * 86400e3, async () => {
+    const h = await baixar(`https://semasaitajai.com.br/qualidade/agua-bruta?dataInicio=${ymd(ini)}&dataFim=${ymd(fim)}`);
+    const i = h.indexOf('const turbidez = '); if (i < 0) return [];
+    const a = JSON.parse(h.slice(i + 'const turbidez = '.length, h.indexOf('];', i) + 1));
+    await espera(800);
+    return a.filter(p => p.turbidezBruta != null && +p.turbidezBruta > 0).map(p => [new Date(p.dataHora).toISOString(), +p.turbidezBruta]);
+  });
+}
+export async function semasaTurbSerie(ini, fim) {
+  const out = [], P = 14 * 86400e3, t0 = INICIO_SEMASA + Math.floor((Math.max(ini, INICIO_SEMASA) - INICIO_SEMASA) / P) * P;
+  for (let t = t0; t < fim; t += P) { try { out.push(...await semasaTurbJanela(t, Math.min(t + P - 86400e3, Math.max(fim, t)))); } catch (e) { log('SEMASA turbidez', ymd(t), 'falhou:', e.message); } }
+  const m = new Map(out); return [...m].filter(p => Date.parse(p[0]) >= ini && Date.parse(p[0]) <= fim).sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
 export async function semasaSerie(ini, fim) {
   const out = [];
   // janelas fixas de 14 dias a partir de nov/2022, para o cache servir de um dia para o outro

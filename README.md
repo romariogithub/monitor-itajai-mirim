@@ -65,6 +65,43 @@ Depois compara com o que foi medido e grava o resultado em `reprocessamento.json
 
 O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o site usa) e guarda a previsão de 3 em 3 h em `dados/previsoes.json`. Depois compara com o que os sensores mediram: o erro por antecedência e o pico previsto em cada cheia ficam em `dados/acerto.json`, que não expira.
 
+### Previsão de turbidez na captação (experimental)
+
+O cartão da turbidez mostra uma estimativa para daqui a 6, 12, 24 e 48 h. Ela **não é medição nem informação da SEMASA**: é calculada por este site a partir de:
+
+- a turbidez de agora e como ela vem mudando;
+- a chuva na bacia nas últimas 72 h e a chuva prevista;
+- a umidade do solo, porque solo encharcado vira mais enxurrada e barro;
+- quanto o rio subiu em Vidal Ramos.
+
+O cálculo está em `turbidez.mjs`. É a média de uma regressão linear e de árvores de decisão em sequência, feita sobre o logaritmo da turbidez.
+
+`node turbidez-modelo.mjs` treina e testa o modelo com os dados de hora em hora desde set/2023:
+
+- turbidez: SEMASA;
+- chuva e solo: Open-Meteo;
+- nível: ANA, estação Salseiro.
+
+O teste ajusta nas semanas pares e confere nas ímpares. O modelo treinado fica em `turbidez-modelo.json`, e vale rodar de novo a cada alguns meses.
+
+No teste de dez/2026, a previsão errou menos que supor que "a turbidez fica igual":
+
+| Antecedência | Erro médio da previsão | Erro médio de "fica igual" |
+|---|---|---|
+| 6 h | 54 NTU | 64 NTU |
+| 12 h | 74 NTU | 101 NTU |
+| 24 h | 92 NTU | 138 NTU |
+| 48 h | 103 NTU | 179 NTU |
+
+Ela também deu muito menos alarmes falsos de passar de 1.000 NTU. A faixa mostrada no cartão contém o valor real em 8 de cada 10 casos.
+
+Limites conhecidos:
+
+- Picos muito altos, acima de 1.000 NTU, com 48 h de antecedência ainda escapam na maioria das vezes.
+- O teste usou a chuva que o modelo de tempo previu para aquelas horas, então chuva errada piora a previsão.
+
+**Para tirar do site:** `PREVER_TURBIDEZ = false` em `coletor.mjs` e `MOSTRAR_PREV_TURBIDEZ = false` em `index.html`. Para tirar de vez, apague também `turbidez.mjs`, `turbidez-modelo.mjs`, `turbidez-modelo.json` e o bloco "previsão de turbidez" do `index.html`.
+
 ## Páginas e arquivos publicados
 
 - `index.html`: o portal. Pode ser instalado como app (`manifest.webmanifest`, ícones em `icons/`) e abre sem internet com os últimos dados salvos (`sw.js`).

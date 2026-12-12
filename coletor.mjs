@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import vm from 'node:vm';
+import { preverAoVivo } from './turbidez.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const DADOS = path.join(DIR, 'dados');
@@ -34,6 +35,9 @@ const PORT = +(process.env.PORT || 8000);
 const HOST = process.env.HOST || '127.0.0.1';
 const INTERVALO_MS = 10 * 60 * 1000;
 const UA = 'Mozilla/5.0 (monitor-itajai-mirim; coletor publico)';
+// Previsão de turbidez na captação (experimental, ver turbidez.mjs). Para tirar do ar: false aqui e MOSTRAR_PREV_TURBIDEZ = false no index.html.
+const PREVER_TURBIDEZ = true;
+let modeloTurbidez = null;
 
 // ---------- Fontes ----------
 const PORTAL_ITJ = 'https://monitoramento.defesacivil.itajai.sc.gov.br/monitoramento/rios?municipio_id=';
@@ -690,6 +694,10 @@ async function ciclo() {
   catch (e) { saida.maregrafo = ultimo?.maregrafo || null; marcarFonte(saida, 'Marégrafo de Cabeçudas', e.message); }
   try { saida.semasa = await coletarSemasa(); marcarFonte(saida, 'SEMASA (água bruta)'); }
   catch (e) { saida.semasa = ultimo?.semasa || null; saida.falhas.push('SEMASA: ' + e.message); marcarFonte(saida, 'SEMASA (água bruta)', e.message); }
+  if (PREVER_TURBIDEZ) try {
+    modeloTurbidez ||= JSON.parse(await fs.readFile(path.join(DIR, 'turbidez-modelo.json'), 'utf8'));
+    saida.turbidezPrev = preverAoVivo(modeloTurbidez, { semasa: saida.semasa, previsao: saida.previsao, nivelVR: historicos['DCSC-00024'] });
+  } catch (e) { log('previsão de turbidez falhou:', e.message); saida.turbidezPrev = { erro: e.message }; }
   // previsão do nível pelo mesmo modelo do site, e o acerto das previsões anteriores
   try { if (saida.previsao) saida.acerto = await avaliarAcerto(await guardarPrevisao(saida), historicos); }
   catch (e) { log('acerto da previsão falhou:', e.message); saida.acerto = ultimo?.acerto || null; }
