@@ -1042,7 +1042,7 @@ function cardSemasa(){
   let tr=''; if(ant){ const d=ntu-ant[1]; tr=Math.abs(d)<5?'<span class="trend muted" title="variação nas últimas 3 h">■ estável</span>':`<span class="trend ${d>0?'st-warn':'st-ok'}" title="variação nas últimas 3 h">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d),0)} em 3 h</span>`; }
   const med=S.turbidez.map(p=>[(Date.parse(p[0])-Date.now())/3600e3,p[1]]).filter(p=>p[0]>=-24);
   const clM=(S.cloreto||[]).filter(p=>p[1]!=null).at(-1)?.[1], clJ=(S.cloreto||[]).filter(p=>p[2]!=null).at(-1)?.[2], cl=clM!=null||clJ!=null?[null,clM??null,clJ??null]:null;   // última leitura de cada lado
-  const clTxt=cl?(()=>{ const mx=Math.max(cl[1]??0,cl[2]??0); return `Cloreto (sal): <b class="${mx>limC?'st-alert':''}">${cl[1]!=null?fmt(cl[1],0):'—'}</b> mg/L montante · <b class="${mx>limC?'st-alert':''}">${cl[2]!=null?fmt(cl[2],0):'—'}</b> jusante <span class="muted">(limite ${limC})</span>`; })():'Cloreto: sem leitura recente';
+  const clTxt=cl?(()=>{ const mx=Math.max(cl[1]??0,cl[2]??0); return `Cloreto (cunha salina): <b class="${mx>limC?'st-alert':''}">${cl[1]!=null?fmt(cl[1],0):'—'}</b> mg/L montante · <b class="${mx>limC?'st-alert':''}">${cl[2]!=null?fmt(cl[2],0):'—'}</b> jusante <span class="muted">(limite ${limC})</span>`; })():'Cloreto: sem leitura recente';
   return `<a class="st-card pt" style="--c:${col};text-decoration:none" href="${S.fonte||'https://semasaitajai.com.br/qualidade/agua-bruta'}" target="_blank" rel="noopener" aria-label="Abrir a página de água bruta da SEMASA">
     <span class="hd"><span class="loc">Itajaí-Mirim · SEMASA</span><span class="nw" title="dado horário da SEMASA">água bruta</span></span>
     <span class="tt">Turbidez na captação</span>
@@ -1050,8 +1050,7 @@ function cardSemasa(){
     <span class="stt"><i></i>${lbl}</span>
     <span class="when ${age>180?'late':''}">${fmtDH(t)}${age>180?` · leitura atrasada (${idade(age)})`:''}</span>
     ${miniGraf({W:240,H:84,x0:-24,x1:0,med,prev:[],refs:[{v:lim,col:'#eab308',lbl:'normal até'}],col,id:'gsem',minSpan:20,rot:['−24 h','','agora'],aria:'Turbidez da água bruta nas últimas 24 h'})}
-    <span class="fc">${clTxt}</span>
-    <span class="fc">Turbidez alta (barro) e sal acima de ${limC} mg/L reduzem a captação de água.</span></a>`;
+    <span class="fc">${clTxt}</span></a>`;
 }
 function renderPontos(){
   if(!rain||!model) return;
