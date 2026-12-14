@@ -163,7 +163,12 @@ async function carregarConsultas(forcar = false) {
 async function gql(chave, variables) {
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     const q = (await carregarConsultas(tentativa > 0))[chave];
-    const r = await fetch(SDC_GQL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify({ query: q, variables }), signal: AbortSignal.timeout(60000) });
+    // falha de rede ("fetch failed") costuma ser passageira: tenta mais duas vezes antes de desistir
+    let r;
+    for (let rede = 0; ; rede++) {
+      try { r = await fetch(SDC_GQL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': UA }, body: JSON.stringify({ query: q, variables }), signal: AbortSignal.timeout(60000) }); break; }
+      catch (e) { if (rede >= 2) throw e; log(`Defesa Civil de SC (${chave}) sem resposta: ${e.message}; tentando de novo em 15 s`); await new Promise(ok => setTimeout(ok, 15000)); }
+    }
     const j = await r.json();
     if (j.errors?.some(e => e.extensions?.code === 'QUERY_NOT_ALLOWED') && tentativa === 0) continue;
     if (!j.data) throw new Error(j.errors?.map(e => e.message).join('; ') || 'sem dados');
@@ -177,6 +182,7 @@ const v = o => o?.value ?? null;
 const cidadeSdc = nome => nome.replace(/^SDC-SC\s*/i, '').replace(/\s*\((H|M)\)\s*$/i, '').replace(/\s+\d+$/, '').replace(/\s*-\s*.*$/, '').toUpperCase();
 
 async function coletarSdc() {
+  if (process.env.TESTAR_FALHA_SDC) throw new Error('teste de falha');   // TESTAR_FALHA_SDC=1 node coletor.mjs --uma-vez
   const d = await gql('tags', {});
   const est = d.tags_data?.qualle_meteorologia || [];
   const chuva = [], niveis = [];
@@ -645,6 +651,9 @@ function marcarFonte(saida, nome, erro) {
   saida.fontes[nome] = erro ? { ok: ant.ok || null, erro: String(erro).slice(0, 200), falhaDesde: ant.erro ? ant.falhaDesde || saida.gerado : saida.gerado }
     : { ok: saida.gerado, erro: null };
 }
+// estações do ciclo anterior (de uma fonte que falhou agora), no formato que a coleta devolve
+const DA_SDC = /^Defesa Civil de SC/;
+const anteriores = filtro => (ultimo?.estacoes || []).filter(filtro).map(({ serie, qualidade, ...e }) => ({ ...e, serie12h: [] }));
 async function ciclo() {
   const saida = { gerado: new Date().toISOString(), estacoes: [], chuva: [], falhas: [], fontes: {} };
   const historicos = {}, brutos = {};
@@ -652,11 +661,14 @@ async function ciclo() {
   if (!ultimo) { try { ultimo = JSON.parse(await fs.readFile(path.join(DADOS, 'atual.json'), 'utf8')); } catch {} }
   let sdc = { niveis: [], chuva: [] };
   try { sdc = await coletarSdc(); marcarFonte(saida, 'Defesa Civil de SC'); }
-  catch (e) { saida.falhas.push('Defesa Civil SC: ' + e.message); marcarFonte(saida, 'Defesa Civil de SC', e.message); }
+  catch (e) { saida.falhas.push('Defesa Civil SC: ' + e.message); marcarFonte(saida, 'Defesa Civil de SC', e.message);
+    // a fonte falhou: repete as últimas leituras dela, em vez de sumir com os cards (o site mostra a hora e marca como atrasado)
+    sdc = { niveis: anteriores(e => DA_SDC.test(e.fonte || '')), chuva: (ultimo?.chuva || []).filter(c => c.fonte === 'Defesa Civil SC') }; }
   try {
     let est = [];
     try { est = await coletarNiveis(); marcarFonte(saida, 'Defesa Civil de Itajaí'); }
-    catch (e) { saida.falhas.push('Defesa Civil Itajaí: ' + e.message); marcarFonte(saida, 'Defesa Civil de Itajaí', e.message); }
+    catch (e) { saida.falhas.push('Defesa Civil Itajaí: ' + e.message); marcarFonte(saida, 'Defesa Civil de Itajaí', e.message);
+      est = anteriores(e => !DA_SDC.test(e.fonte || '')); }
     // o mesmo sensor nas duas fontes: fica a leitura mais recente (uma delas pode parar de atualizar)
     for (const n of sdc.niveis) {
       const i = est.findIndex(e => e.id === n.id);
