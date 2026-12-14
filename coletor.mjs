@@ -61,6 +61,8 @@ const SDC_CONSULTAS = path.join(DIR, 'consultas-sdcsc.json');
 // Botuverá = 1,63 × Vidal Ramos − 0,85 (11 cheias, R² 0,74). Ou seja: o nível que, rio acima, costuma levar Brusque a cada cota.
 // sensores de nível da bacia que não vêm pelo portal de Itajaí
 const SDC_NIVEL = {
+  // Brusque também vem pelo portal de Itajaí (mesma régua), mas lá a leitura parou em 07/12/2026: fica a mais recente das duas
+  'DCSC-00019': { nome: 'Brusque (rede DCSC)', rio: 'Rio Itajaí-Mirim', municipio: 'Brusque', cotas: { atencao: 3.5, alerta: 5, emergencia: 6 }, cotasEstimadas: false },
   'DCSC-00024': { nome: 'Vidal Ramos (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Vidal Ramos', cotas: { atencao: 3.5, alerta: 4.25, emergencia: 4.75 }, cotasEstimadas: true },
   'DCSC-00018': { nome: 'Botuverá 1 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: { atencao: 4.9, alerta: 6.1, emergencia: 6.9 }, cotasEstimadas: true },
   'DCSC-00027': { nome: 'Botuverá 2 (SDC-SC)', rio: 'Rio Itajaí-Mirim', municipio: 'Botuverá', cotas: {}, cotasEstimadas: true },
@@ -655,7 +657,12 @@ async function ciclo() {
     let est = [];
     try { est = await coletarNiveis(); marcarFonte(saida, 'Defesa Civil de Itajaí'); }
     catch (e) { saida.falhas.push('Defesa Civil Itajaí: ' + e.message); marcarFonte(saida, 'Defesa Civil de Itajaí', e.message); }
-    est = est.concat(sdc.niveis.filter(n => !est.some(e => e.id === n.id)));
+    // o mesmo sensor nas duas fontes: fica a leitura mais recente (uma delas pode parar de atualizar)
+    for (const n of sdc.niveis) {
+      const i = est.findIndex(e => e.id === n.id);
+      if (i < 0) est.push(n);
+      else if (Date.parse(n.hora) > Date.parse(est[i].hora) + 30 * 60e3) { log(`${n.id}: leitura de Itajaí parada em ${est[i].hora}, usando a da Defesa Civil de SC`); est[i] = n; }
+    }
     for (const e of est) {
       const bruto = await atualizarHistorico(e); brutos[e.id] = bruto;
       const L = limparSerie(bruto), h = L.serie;
