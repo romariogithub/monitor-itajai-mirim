@@ -67,7 +67,7 @@ O coletor também roda o modelo de previsão (`modelo.js`, o mesmo arquivo que o
 
 ### Previsão de turbidez na captação (experimental)
 
-O cartão da turbidez mostra uma estimativa para daqui a 6, 12, 24 e 48 h. Ela **não é medição nem informação da SEMASA**: é calculada por este site a partir de:
+O gráfico do cartão da turbidez mostra, em linha pontilhada marcada "previsão", uma estimativa para as próximas 48 h (pontos em 6, 12, 24 e 48 h). Ela **não é medição nem informação da SEMASA**: é calculada por este site a partir de:
 
 - a turbidez de agora e como ela vem mudando;
 - a chuva na bacia nas últimas 72 h e a chuva prevista;
@@ -93,7 +93,7 @@ No teste de dez/2026, a previsão errou menos que supor que "a turbidez fica igu
 | 24 h | 92 NTU | 138 NTU |
 | 48 h | 103 NTU | 179 NTU |
 
-Ela também deu muito menos alarmes falsos de passar de 1.000 NTU. A faixa mostrada no cartão contém o valor real em 8 de cada 10 casos.
+Ela também deu muito menos alarmes falsos de passar de 1.000 NTU. A faixa provável (calculada, mas não mostrada no cartão) contém o valor real em 8 de cada 10 casos.
 
 Limites conhecidos:
 
